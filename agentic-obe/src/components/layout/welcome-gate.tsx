@@ -51,18 +51,18 @@ export function WelcomeGate({ name, university }: { name: string; university: st
 
       {/* greeting */}
       <div className="welcome-title pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4">
-        <div className="flex flex-col items-center rounded-[2rem] bg-indigo-950/85 px-8 py-10 text-center text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/10 backdrop-blur-xl sm:px-14">
+        <div className="flex flex-col items-center max-w-md rounded-3xl bg-indigo-950/90 px-7 py-7 text-center text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] ring-1 ring-inset ring-white/10 backdrop-blur-xl sm:px-10">
         <div className="relative">
           <div className="absolute inset-0 -m-6 rounded-full bg-amber-300/25 blur-2xl" />
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 shadow-[0_18px_45px_-10px_rgba(0,0,0,0.6),inset_0_2px_6px_rgba(255,255,255,0.6)] ring-[6px] ring-white/10">
-            <GraduationCap className="h-11 w-11 text-indigo-950" strokeWidth={2.2} />
+          <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 shadow-[0_18px_45px_-10px_rgba(0,0,0,0.6),inset_0_2px_6px_rgba(255,255,255,0.6)] ring-4 ring-white/10">
+            <GraduationCap className="h-8 w-8 text-indigo-950" strokeWidth={2.2} />
           </div>
         </div>
-        <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.4em] text-amber-200/90">{university}</p>
-        <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight [text-shadow:0_6px_30px_rgba(0,0,0,0.45)] sm:text-6xl">
+        <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.35em] text-amber-200/90">{university}</p>
+        <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight [text-shadow:0_6px_30px_rgba(0,0,0,0.45)] sm:text-4xl">
           Welcome, <span className="bg-gradient-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">{firstName}</span>
         </h1>
-        <p className="mt-3 text-sm text-indigo-100/80 sm:text-base">Opening your OBE workspace…</p>
+        <p className="mt-2 text-xs text-indigo-100/80 sm:text-sm">Opening your OBE workspace…</p>
         </div>
       </div>
 

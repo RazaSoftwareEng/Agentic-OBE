@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { BookOpen, ChevronDown } from 'lucide-react';
+import { startNavigationProgress } from './navigation-progress';
 
 export function CoursePicker({
   courses,
@@ -20,7 +21,10 @@ export function CoursePicker({
       <select
         className="h-11 w-full cursor-pointer appearance-none truncate rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:border-slate-300 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 sm:w-[340px]"
         value={current ?? ''}
-        onChange={(e) => router.push(`${pathname}?course=${e.target.value}`)}
+        onChange={(e) => {
+          startNavigationProgress();
+          router.push(`${pathname}?course=${e.target.value}`);
+        }}
       >
         {courses.map((c) => (
           <option key={c.id} value={c.id}>

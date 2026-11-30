@@ -62,6 +62,11 @@ export async function getCourseOr404(user: User, id: number): Promise<CourseRow>
   return c;
 }
 
+/** False only on a brand-new database (first-run setup). */
+export async function hasAnyUser(): Promise<boolean> {
+  return !!(await get('SELECT id FROM users LIMIT 1'));
+}
+
 export const listPrograms = () => all<Program>('SELECT * FROM programs ORDER BY code');
 export const getProgram = (id: number) => get<Program>('SELECT * FROM programs WHERE id = ?', id);
 export const listPlos = (programId: number) =>

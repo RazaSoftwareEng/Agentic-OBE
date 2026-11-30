@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef } from 'react';
 import { useFormStatus } from 'react-dom';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { Button, type ButtonProps } from './button';
 import { cn } from '@/lib/utils';
 
@@ -12,8 +12,15 @@ type Action = (prev: Result, fd: FormData) => Promise<Result>;
 export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" disabled={pending || props.disabled} {...props}>
-      {pending ? pendingText ?? 'Working…' : children}
+    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+      {pending ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          {pendingText ?? 'Working…'}
+        </>
+      ) : (
+        children
+      )}
     </Button>
   );
 }
@@ -63,7 +70,7 @@ export function ActionForm({
           )}
         >
           {state.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span>{state.message}</span>
+          <span className="select-text whitespace-pre-line break-words font-[inherit]">{state.message}</span>
         </p>
       )}
     </form>

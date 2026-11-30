@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { EmptyState, Label, PageHeader, Select, fieldClass, th, td } from '@/components/ui/field';
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { CoursePicker } from '@/components/course-picker';
+import { NoCourseActions } from '@/components/no-course-actions';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { canEditCourse, listAssessments, listClos, listCourses, listQuestions, resolveCourse } from '@/lib/queries';
 import { ASSESSMENT_TYPES } from '@/lib/constants';
@@ -38,7 +39,7 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
     return (
       <div className="space-y-8">
         <PageHeader icon={ClipboardCheck} tone="green" title="Assessment Mapping" />
-        <EmptyState icon={ClipboardCheck} title="No courses yet">Create a course first.</EmptyState>
+        <EmptyState icon={ClipboardCheck} title="No courses yet"><NoCourseActions hint="Assessments belong to a course. Create a course first; the scheduler can then plan its quizzes, assignments and exams." /></EmptyState>
       </div>
     );
   }

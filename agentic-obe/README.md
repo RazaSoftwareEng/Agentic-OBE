@@ -11,17 +11,17 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-On first visit to `/login` the app creates `data/obe.db` with demo data:
+On first run the database is empty and `/login` sends you to **`/setup`**. There you create:
 
-| Account | Password | Role |
-|---|---|---|
-| admin@obe.edu | admin123 | Admin / HOD |
-| teacher@obe.edu | teacher123 | Teacher (owns CS-201) |
-| student@obe.edu | student123 | Student (enrolled in CS-201) |
+- the first **administrator** account,
+- your institution profile (university, department, accreditation body), and
+- optionally the first degree program with the 12 standard PLOs.
 
-The demo includes a completed Fall 2025 offering of CS-201 (used to train the risk model) and a running Fall 2026 offering with marks entered up to week 11.
+**Supabase Authentication users can sign in directly.** When `DATABASE_URL` points at Supabase, any confirmed user in *Authentication → Users* can log in with their Supabase email and password. Supabase checks the password itself (bcrypt via pgcrypto), and the app never stores it. On first sign-in the app creates the user's profile: the first account becomes **Admin** and later ones **Teacher**. Roles can be changed in Settings.
 
-To start over, stop the server and delete the `data/` folder.
+After setup, teachers and students register at `/register`, and the admin can grant HOD/Admin roles in **Settings → Users & Roles**. The app contains no demo data.
+
+To start over locally, stop the server and delete the `data/` folder.
 
 ### Optional: Gemini LLM
 
@@ -40,7 +40,7 @@ Vercel's serverless filesystem does not persist data, so production needs a host
 4. **Environment variables** (*Settings → Environment Variables*):
    - `DATABASE_URL` = the connection string
    - `GEMINI_API_KEY` *(optional)*
-5. **Redeploy**, then open `/login`. The tables and demo accounts are created automatically on first visit.
+5. **Redeploy**, then open `/login`. The tables are created automatically, and `/setup` asks you to create the administrator account.
 
 The app creates its own tables and turns on Row Level Security for them, so Supabase's public API (anon key) cannot read them. Only the server, connecting with `DATABASE_URL`, has access.
 
@@ -81,8 +81,8 @@ src/lib/ai/index.ts         Gemini client with NLP fallback
 src/lib/obe/scheduler.ts    constraint-based scheduler
 src/lib/obe/analytics.ts    attainment, gaps, logistic regression
 src/lib/obe/service.ts      plan/schedule persistence, risk-model training
-src/lib/obe/seed.ts         demo data
 src/app/actions/*           server actions (all permission-checked)
+src/app/setup/              first-run administrator setup
 src/app/dashboard/*         module pages
 src/app/report/*            printable reports
 ```

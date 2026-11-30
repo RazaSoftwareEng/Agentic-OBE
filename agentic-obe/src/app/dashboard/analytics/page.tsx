@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState, PageHeader, Select, Stat, Textarea, th, td } from '@/components/ui/field';
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { CoursePicker } from '@/components/course-picker';
+import { NoCourseActions } from '@/components/no-course-actions';
 import { AttainmentBarChart, HistogramChart, HorizontalBarChart } from '@/components/charts';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { all } from '@/lib/db';
@@ -23,7 +24,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     return (
       <div className="space-y-8">
         <PageHeader icon={BarChart3} tone="teal" title="CLO/PLO Analytics" />
-        <EmptyState icon={BarChart3} title="No courses yet">Create a course first.</EmptyState>
+        <EmptyState icon={BarChart3} title="No courses yet"><NoCourseActions hint="Analytics appear once a course has CLOs, assessments and marks. Start by creating a course." /></EmptyState>
       </div>
     );
   }

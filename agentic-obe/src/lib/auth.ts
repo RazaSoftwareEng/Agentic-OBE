@@ -6,7 +6,10 @@ import { get, run } from './db';
 import type { User, UserRole } from './types';
 
 export const SESSION_COOKIE = 'obe_session';
-const SESSION_DAYS = 7;
+/** "Remember me": persistent cookie for 30 days. Otherwise a browser-session cookie
+ *  (gone when the browser closes) backed by a 1-day server-side expiry. */
+const REMEMBER_DAYS = 30;
+const SESSION_HOURS = 24;
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -22,9 +25,9 @@ export function verifyPassword(password: string, stored: string): boolean {
   return expected.length === candidate.length && crypto.timingSafeEqual(candidate, expected);
 }
 
-export async function createSession(userId: number) {
+export async function createSession(userId: number, remember = false) {
   const token = crypto.randomBytes(32).toString('hex');
-  const expires = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  const expires = Date.now() + (remember ? REMEMBER_DAYS * 24 : SESSION_HOURS) * 60 * 60 * 1000;
   await run('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', token, userId, expires);
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
@@ -32,7 +35,8 @@ export async function createSession(userId: number) {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    expires: new Date(expires),
+    // no `expires` = session cookie, cleared when the browser is closed
+    ...(remember ? { expires: new Date(expires) } : {}),
   });
   // one-shot flag: the dashboard plays the "gate opening" welcome once, then clears it
   jar.set(WELCOME_COOKIE, '1', { path: '/', sameSite: 'lax', maxAge: 120 });

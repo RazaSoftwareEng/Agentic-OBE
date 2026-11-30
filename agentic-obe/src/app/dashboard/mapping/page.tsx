@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Info, Sparkles, Target, Trash2, Plus, CheckCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -6,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { EmptyState, PageHeader, Select, Textarea, th } from '@/components/ui/field';
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { CoursePicker } from '@/components/course-picker';
+import { NoCourseActions } from '@/components/no-course-actions';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { canEditCourse, listClos, listCourses, listMappings, listPlos, resolveCourse } from '@/lib/queries';
 import { analyzeClo } from '@/lib/ai/nlp';
@@ -24,7 +24,7 @@ export default async function MappingPage({ searchParams }: { searchParams: Prom
     return (
       <div className="space-y-8">
         <PageHeader icon={Target} tone="purple" title="CLO/PLO Management" />
-        <EmptyState icon={Target} title="No courses yet">Create a course with the <Link className="text-indigo-600 underline" href="/dashboard/planner">AI Course Planner</Link> first.</EmptyState>
+        <EmptyState icon={Target} title="No courses yet"><NoCourseActions hint="CLOs belong to a course. Create a course first; the AI Planner can draft its CLOs for you." /></EmptyState>
       </div>
     );
   }

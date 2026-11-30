@@ -144,6 +144,16 @@ CREATE TABLE IF NOT EXISTS actions_log (
   note TEXT NOT NULL,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  organization TEXT,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE INDEX IF NOT EXISTS idx_clos_course ON clos(course_id);
 CREATE INDEX IF NOT EXISTS idx_assess_course ON assessments(course_id);
 CREATE INDEX IF NOT EXISTS idx_questions_assess ON questions(assessment_id);
@@ -151,7 +161,7 @@ CREATE INDEX IF NOT EXISTS idx_students_course ON students(course_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_course ON sessions_plan(course_id);
 `;
 
-const TABLES = ['users', 'sessions', 'settings', 'programs', 'plos', 'courses', 'holidays', 'clos', 'clo_plo', 'weekly_plans', 'sessions_plan', 'assessments', 'questions', 'students', 'marks', 'actions_log'];
+const TABLES = ['users', 'sessions', 'settings', 'programs', 'plos', 'courses', 'holidays', 'clos', 'clo_plo', 'weekly_plans', 'sessions_plan', 'assessments', 'questions', 'students', 'marks', 'actions_log', 'contact_messages'];
 
 /** Postgres flavour of SCHEMA. RLS is enabled with no policies so Supabase's public
  *  REST API (anon key) cannot read these tables; the server connects as the owner. */
@@ -289,7 +299,7 @@ async function postgresDriver(url: string): Promise<Driver> {
     },
     async migrate() {
       const [{ ok, legacy }] = await sql.unsafe(
-        "SELECT to_regclass('actions_log') IS NOT NULL AS ok, to_regclass('course_offerings') IS NOT NULL AS legacy"
+        "SELECT to_regclass('contact_messages') IS NOT NULL AS ok, to_regclass('course_offerings') IS NOT NULL AS legacy"
       );
       if (legacy) {
         throw new Error(

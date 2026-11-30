@@ -39,7 +39,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 p-6 text-white shadow-xl shadow-indigo-900/20 sm:p-8">
+      <section className="animate-fade-up relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 p-5 text-white shadow-xl shadow-indigo-900/20 sm:p-7">
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/30 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-fuchsia-500/20 blur-3xl" />
         <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden>
@@ -51,8 +51,8 @@ export default async function DashboardPage() {
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/20">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" /> AI-powered OBE workspace
             </p>
-            <h1 className="mt-3 font-display text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">Welcome, {user.full_name}</h1>
-            <p className="mt-2 text-sm leading-relaxed text-indigo-100 sm:text-base">
+            <h1 className="mt-3 font-display text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">Welcome, {user.full_name}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-indigo-100">
               Your OBE planning, mapping, assessment and attainment overview — live from the marks entered so far.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2 text-xs font-medium text-indigo-100">

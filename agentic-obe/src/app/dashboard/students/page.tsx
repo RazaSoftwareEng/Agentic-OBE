@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { EmptyState, PageHeader, Textarea, th, td } from '@/components/ui/field';
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { CoursePicker } from '@/components/course-picker';
+import { NoCourseActions } from '@/components/no-course-actions';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { canEditCourse, listAssessments, listClos, listCourses, listMarks, listQuestions, listStudents, resolveCourse } from '@/lib/queries';
 import { addStudentAction, deleteStudentAction, importMarksAction, importStudentsAction, saveMarksAction } from '@/app/actions/students';
@@ -19,7 +20,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     return (
       <div className="space-y-8">
         <PageHeader icon={Users} tone="orange" title="Students & Marks" />
-        <EmptyState icon={Users} title="No courses yet">Create a course first.</EmptyState>
+        <EmptyState icon={Users} title="No courses yet"><NoCourseActions hint="Students are enrolled per course. Create a course first, then add students (one by one or CSV) and enter their marks here." /></EmptyState>
       </div>
     );
   }

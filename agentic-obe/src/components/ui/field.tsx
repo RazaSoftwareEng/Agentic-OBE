@@ -57,10 +57,10 @@ export function PageHeader({
   return (
     <div className="animate-fade-up flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-4">
-        {icon && <IconChip icon={icon} tone={tone} size="lg" className="hidden sm:flex" />}
+        {icon && <IconChip icon={icon} tone={tone} size="md" className="hidden sm:flex" />}
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-          {description && <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-500 sm:text-base">{description}</p>}
+          <h1 className="font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+          {description && <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">{description}</p>}
         </div>
       </div>
       {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
@@ -87,7 +87,7 @@ export function Stat({ label, value, sub, icon, tone = 'blue' }: { label: string
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{value}</p>
+          <p className="mt-1.5 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{value}</p>
           {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
         </div>
         <IconChip icon={icon} tone={tone} size="sm" className="sm:h-11 sm:w-11 sm:rounded-xl" />

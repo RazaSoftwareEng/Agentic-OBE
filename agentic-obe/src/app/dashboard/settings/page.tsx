@@ -1,16 +1,18 @@
-import { CalendarOff, Globe, Key, Trash2, UserCog, SlidersHorizontal } from 'lucide-react';
+import { CalendarOff, Globe, Key, Trash2, UserCog, SlidersHorizontal, Inbox, Mail, MailOpen } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { PageHeader, Select, th, td } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/field';
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { all } from '@/lib/db';
 import { listHolidays } from '@/lib/queries';
 import { getGeminiConfig, getSettings } from '@/lib/settings';
-import { addHolidayAction, deleteHolidayAction, saveAiSettingsAction, saveSettingsAction, setUserRoleAction } from '@/app/actions/settings';
+import { addHolidayAction, deleteHolidayAction, saveAiSettingsAction, saveSettingsAction } from '@/app/actions/settings';
 import { formatDate } from '@/lib/utils';
 import { ProgramForm } from '../courses/program-form';
+import { deleteMessageAction, markMessageReadAction } from '@/app/actions/contact';
+import Link from 'next/link';
 
 export default async function SettingsPage() {
   const user = await requireUser(STAFF_ROLES);
@@ -18,7 +20,12 @@ export default async function SettingsPage() {
   const admin = user.role === 'admin' || user.role === 'hod';
   const gemini = await getGeminiConfig();
   const keySource = s.gemini_api_key ? 'Settings' : gemini ? '.env.local' : null;
-  const users = user.role === 'admin' ? await all<{ id: number; full_name: string; email: string; role: string }>('SELECT id, full_name, email, role FROM users ORDER BY role, full_name') : [];
+  const messages = admin
+    ? await all<{ id: number; name: string; email: string; organization: string | null; subject: string; message: string; is_read: number; created_at: string }>(
+        'SELECT * FROM contact_messages ORDER BY is_read, id DESC LIMIT 50'
+      )
+    : [];
+  const unread = messages.filter((m) => !m.is_read).length;
 
   return (
     <div className="space-y-8">
@@ -96,38 +103,71 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
+      {admin && (
+        <Card id="messages">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="flex items-center gap-2"><Inbox className="h-5 w-5 text-indigo-600" /> Contact Messages</CardTitle>
+              <Badge variant={unread ? 'default' : 'outline'} dot={!!unread}>{unread ? `${unread} unread` : 'All read'}</Badge>
+            </div>
+            <CardDescription>Messages sent from the public Contact page. Reply by email.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {!messages.length && <p className="text-sm text-slate-500">No messages yet.</p>}
+            {messages.map((m) => (
+              <div key={`${m.id}-${m.is_read}`} className={`rounded-xl border p-4 ${m.is_read ? 'border-slate-200 bg-white' : 'border-indigo-200 bg-indigo-50/40'}`}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {m.subject} {!m.is_read && <Badge className="ml-1">new</Badge>}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {m.name}
+                      {m.organization ? ` · ${m.organization}` : ''} · {formatDate(m.created_at)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <a
+                      href={`mailto:${m.email}?subject=${encodeURIComponent('Re: ' + m.subject)}`}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Reply
+                    </a>
+                    <ActionForm action={markMessageReadAction} inlineMessage>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button type="submit" title={m.is_read ? 'Mark as unread' : 'Mark as read'} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+                        {m.is_read ? <Mail className="h-4 w-4" /> : <MailOpen className="h-4 w-4" />}
+                      </button>
+                    </ActionForm>
+                    <ActionForm action={deleteMessageAction} confirm="Delete this message?" inlineMessage>
+                      <input type="hidden" name="id" value={m.id} />
+                      <button type="submit" title="Delete" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </ActionForm>
+                  </div>
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{m.message}</p>
+                <p className="mt-1 font-mono text-xs text-slate-400">{m.email}</p>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {admin && <ProgramForm />}
 
-      {user.role === 'admin' && (
+      {admin && (
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><UserCog className="h-5 w-5 text-slate-700" /> Users & Roles</CardTitle>
-            <CardDescription>Grant HOD/Admin access. Self-registration only creates teacher or student accounts.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <table className="w-full">
-              <thead className="border-b border-slate-200"><tr><th className={th}>Name</th><th className={th}>Email</th><th className={th}>Role</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={`${u.id}-${u.role}`}>
-                    <td className={td}>{u.full_name}</td>
-                    <td className={td}>{u.email}</td>
-                    <td className={td}>
-                      <ActionForm action={setUserRoleAction} inlineMessage className="flex items-center gap-2">
-                        <input type="hidden" name="user_id" value={u.id} />
-                        <Select name="role" defaultValue={u.role} className="h-8 w-36 py-0">
-                          <option value="teacher">Teacher</option>
-                          <option value="hod">HOD</option>
-                          <option value="admin">Admin</option>
-                          <option value="student">Student</option>
-                        </Select>
-                        <SubmitButton size="sm" variant="outline">Update</SubmitButton>
-                      </ActionForm>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100"><UserCog className="h-5 w-5" /></span>
+              <div>
+                <p className="font-display font-bold text-slate-900">Users &amp; Access</p>
+                <p className="text-sm text-slate-500">Create teacher, HOD and student accounts, change roles and reset passwords.</p>
+              </div>
+            </div>
+            <Link href="/dashboard/users" className="inline-flex h-10 items-center rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">Manage users</Link>
           </CardContent>
         </Card>
       )}

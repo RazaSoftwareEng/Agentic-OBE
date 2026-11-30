@@ -5,10 +5,10 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, BookOpen, Target, ClipboardCheck, BarChart3, FileText, Settings,
-  ChevronsLeft, ChevronsRight, GraduationCap, Users, Brain, Award, X, Sparkles,
+  ChevronsLeft, ChevronsRight, GraduationCap, Users, Brain, Award, X, Sparkles, UserCog, UserCircle2,
 } from 'lucide-react';
 
-type NavItem = { name: string; href: string; icon: React.ElementType };
+type NavItem = { name: string; href: string; icon: React.ElementType; roles?: string[] };
 type NavGroup = { label: string; items: NavItem[] };
 
 const STAFF_NAV: NavGroup[] = [
@@ -35,9 +35,19 @@ const STAFF_NAV: NavGroup[] = [
       { name: 'Reports', href: '/dashboard/reports', icon: FileText },
     ],
   },
-  { label: 'System', items: [{ name: 'Settings', href: '/dashboard/settings', icon: Settings }] },
+  {
+    label: 'System',
+    items: [
+      { name: 'Users & Access', href: '/dashboard/users', icon: UserCog, roles: ['admin', 'hod'] },
+      { name: 'Settings', href: '/dashboard/settings', icon: Settings },
+      { name: 'My Account', href: '/dashboard/account', icon: UserCircle2 },
+    ],
+  },
 ];
-const STUDENT_NAV: NavGroup[] = [{ label: 'My Learning', items: [{ name: 'My Results', href: '/dashboard', icon: Award }] }];
+const STUDENT_NAV: NavGroup[] = [
+  { label: 'My Learning', items: [{ name: 'My Results', href: '/dashboard', icon: Award }] },
+  { label: 'Account', items: [{ name: 'My Account', href: '/dashboard/account', icon: UserCircle2 }] },
+];
 
 export function Sidebar({
   role,
@@ -52,7 +62,9 @@ export function Sidebar({
   onClose?: () => void;
 }) {
   const pathname = usePathname();
-  const groups = role === 'student' ? STUDENT_NAV : STAFF_NAV;
+  const groups = (role === 'student' ? STUDENT_NAV : STAFF_NAV)
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || i.roles.includes(role)) }))
+    .filter((g) => g.items.length);
 
   return (
     <aside
@@ -87,7 +99,7 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="relative flex-1 space-y-5 overflow-y-auto px-3 py-5">
+      <nav className="relative flex-1 space-y-4 overflow-y-auto px-3 py-4 [@media(max-height:720px)]:space-y-2.5 [@media(max-height:720px)]:py-3">
         {groups.map((g) => (
           <div key={g.label}>
             {!collapsed && <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{g.label}</p>}
@@ -102,7 +114,7 @@ export function Sidebar({
                     title={collapsed ? item.name : undefined}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
+                      'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all [@media(max-height:720px)]:py-1.5',
                       collapsed && 'justify-center',
                       active
                         ? 'bg-gradient-to-r from-indigo-500/90 to-indigo-600/70 text-white shadow-lg shadow-indigo-900/40 ring-1 ring-inset ring-white/15'
@@ -119,7 +131,7 @@ export function Sidebar({
         ))}
       </nav>
 
-      <div className="relative border-t border-white/10 p-3">
+      <div className={cn('relative border-t border-white/10 p-3', !collapsed && '[@media(max-height:720px)]:hidden')}>
         {collapsed ? (
           <button onClick={onToggleCollapse} className="flex w-full justify-center rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white" aria-label="Expand sidebar">
             <ChevronsRight className="h-5 w-5" />

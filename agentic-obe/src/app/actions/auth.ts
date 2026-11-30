@@ -4,13 +4,43 @@ import { redirect } from 'next/navigation';
 import { get, run } from '@/lib/db';
 import { createSession, destroySession, hashPassword, verifyPassword } from '@/lib/auth';
 import { fail, str, type ActionResult } from './common';
+import { hasAnyUser } from '@/lib/queries';
+import { SUPABASE_AUTH_MARK, supabaseAuthStatus, verifySupabaseAuthUser } from '@/lib/supabase-auth';
 
 export async function loginAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const email = str(fd, 'email').toLowerCase();
   const password = String(fd.get('password') ?? '');
-  const user = await get<{ id: number; password_hash: string }>('SELECT id, password_hash FROM users WHERE email = ?', email);
-  if (!user || !verifyPassword(password, user.password_hash)) return fail('Invalid email or password.');
-  await createSession(user.id);
+  const remember = fd.get('remember') === 'on';
+  let user = await get<{ id: number; password_hash: string }>('SELECT id, password_hash FROM users WHERE email = ?', email);
+
+  // 1) app account with its own password
+  let ok = !!user && verifyPassword(password, user.password_hash);
+
+  // 2) account created in Supabase → Authentication → Users
+  if (!ok) {
+    const sb = await verifySupabaseAuthUser(email, password);
+    if (sb) {
+      if (!user) {
+        // first sign-in: create the app profile; the very first account becomes the administrator
+        const role = (await hasAnyUser()) ? 'teacher' : 'admin';
+        const name = sb.full_name || email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        await run(
+          'INSERT INTO users (email, password_hash, full_name, role) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',
+          email, SUPABASE_AUTH_MARK, name, role
+        );
+        user = await get<{ id: number; password_hash: string }>('SELECT id, password_hash FROM users WHERE email = ?', email);
+      }
+      ok = !!user;
+    }
+  }
+
+  if (!ok || !user) {
+    if ((await supabaseAuthStatus(email)) === 'unconfirmed') {
+      return fail('This Supabase user is not confirmed yet. In Supabase → Authentication → Users, confirm the email (or create the user with "Auto Confirm User" ticked).');
+    }
+    return fail('Invalid email or password.');
+  }
+  await createSession(user.id, remember);
   redirect('/dashboard');
 }
 

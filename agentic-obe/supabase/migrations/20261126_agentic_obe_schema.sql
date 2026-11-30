@@ -163,6 +163,16 @@ CREATE TABLE IF NOT EXISTS actions_log (
   note TEXT NOT NULL,
   created_at TEXT DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
 );
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  organization TEXT,
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+);
 CREATE INDEX IF NOT EXISTS idx_clos_course ON clos(course_id);
 CREATE INDEX IF NOT EXISTS idx_assess_course ON assessments(course_id);
 CREATE INDEX IF NOT EXISTS idx_questions_assess ON questions(assessment_id);
@@ -190,3 +200,4 @@ ALTER TABLE questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE actions_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;

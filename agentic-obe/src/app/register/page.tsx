@@ -1,8 +1,16 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
+import { hasAnyUser } from '@/lib/queries';
 import { RegisterForm } from '@/components/auth/register-form';
 import { AuthLayout } from '@/components/auth/auth-layout';
 
-export default function RegisterPage() {
+export const metadata: Metadata = { title: 'Create account' };
+
+export default async function RegisterPage() {
+  await connection(); // decide per request, never at build time
+  if (!(await hasAnyUser())) redirect('/setup');
   return (
     <AuthLayout title="Create your account" subtitle="Join Agentic OBE and start planning your courses with AI.">
       <div className="space-y-6">
