@@ -9,11 +9,18 @@ export async function GET() {
   await connection();
   const driver = dbKind();
   let host: string | null = null;
+  // non-secret fingerprint so a stale/mistyped env value can be spotted (never the password itself)
+  let credentials: { user: string; passwordLength: number; deployedAt: string | null } | null = null;
   try {
     const raw = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL;
     if (raw) {
-      const u = new URL(raw);
+      const u = new URL(raw.trim());
       host = `${u.hostname}${u.port ? ':' + u.port : ''}`;
+      credentials = {
+        user: decodeURIComponent(u.username),
+        passwordLength: decodeURIComponent(u.password).length,
+        deployedAt: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+      };
     }
   } catch {
     host = 'INVALID URL (special characters in the password must be URL-encoded)';
@@ -22,13 +29,13 @@ export async function GET() {
   const started = Date.now();
   try {
     await get('SELECT 1 AS ok');
-    return Response.json({ ok: true, driver, host, ms: Date.now() - started });
+    return Response.json({ ok: true, driver, host, credentials, ms: Date.now() - started });
   } catch (e) {
     const err = e as Error & { code?: string };
     const message = String(err.message ?? err)
       .replace(/[a-z]+:\/\/[^\s'"]+/gi, '<url>') // never echo a connection string
       .slice(0, 300);
-    return Response.json({ ok: false, driver, host, code: err.code ?? null, error: message, hint: hintFor(message, host) }, { status: 503 });
+    return Response.json({ ok: false, driver, host, credentials, code: err.code ?? null, error: message, hint: hintFor(message, host) }, { status: 503 });
   }
 }
 
