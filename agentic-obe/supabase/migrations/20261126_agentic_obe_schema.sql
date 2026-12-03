@@ -173,6 +173,12 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   is_read INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
 );
+-- student self-enrolment: one join code per course
+CREATE TABLE IF NOT EXISTS course_join_codes (
+  course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+  code TEXT NOT NULL UNIQUE,
+  is_open INTEGER NOT NULL DEFAULT 1
+);
 CREATE INDEX IF NOT EXISTS idx_clos_course ON clos(course_id);
 CREATE INDEX IF NOT EXISTS idx_assess_course ON assessments(course_id);
 CREATE INDEX IF NOT EXISTS idx_questions_assess ON questions(assessment_id);
@@ -201,3 +207,4 @@ ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE marks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE actions_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE course_join_codes ENABLE ROW LEVEL SECURITY;

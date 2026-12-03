@@ -1,4 +1,4 @@
-import { Award, BookOpen } from 'lucide-react';
+import { Award, BookOpen, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState, PageHeader, th, td } from '@/components/ui/field';
@@ -6,6 +6,7 @@ import { AttainmentBarChart } from '@/components/charts';
 import { listCourses } from '@/lib/queries';
 import { runCourseAnalysis } from '@/lib/obe/course-analysis';
 import type { User } from '@/lib/types';
+import { JoinCourseForm } from './join-course-form';
 
 export async function StudentResults({ user }: { user: User }) {
   const courses = await listCourses(user);
@@ -13,9 +14,18 @@ export async function StudentResults({ user }: { user: User }) {
   return (
     <div className="space-y-8">
       <PageHeader icon={Award} tone="green" title="My Outcome Results" description="Your Course Learning Outcome (CLO) and Program Learning Outcome (PLO) achievement." />
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5 text-indigo-600" /> Join a course</CardTitle>
+          <CardDescription>Enter the course code your teacher shared and your roll number. You are enrolled instantly.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <JoinCourseForm />
+        </CardContent>
+      </Card>
       {!courses.length && (
-        <EmptyState icon={BookOpen} title="No enrolled courses found">
-          Your teacher enrolls you with your email address ({user.email}). Once enrolled, your results appear here.
+        <EmptyState icon={BookOpen} title="No enrolled courses yet">
+          Join with a course code above, or ask your teacher to enrol you with your email ({user.email}). Your CLO/PLO results appear here once marks are entered.
         </EmptyState>
       )}
       {courses.map((course, ci) => {
@@ -23,13 +33,14 @@ export async function StudentResults({ user }: { user: User }) {
         const me = analysis.results.find((r) => r.student.email?.toLowerCase() === user.email.toLowerCase());
         if (!me) return null;
         const risk = analysis.risk.find((r) => r.result.student.id === me.student.id);
+        const hasScores = analysis.cloAtt.some((c) => me.clo[c.clo.id]?.pct !== null && me.clo[c.clo.id]?.pct !== undefined);
         return (
           <Card key={course.id}>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle>{course.code} — {course.title}</CardTitle>
-                  <CardDescription>{course.semester_label} · Roll no. {me.student.roll_no} · Instructor: {course.teacher_name}</CardDescription>
+                  <CardDescription>{course.semester_label} · Roll no. {me.student.roll_no} · Instructor: {course.teacher_name ?? '—'}</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">Current grade: {me.grade ?? '—'}%</Badge>
@@ -41,6 +52,13 @@ export async function StudentResults({ user }: { user: User }) {
                 </div>
               </div>
             </CardHeader>
+            {!hasScores ? (
+              <CardContent>
+                <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 ring-1 ring-inset ring-slate-100">
+                  ✅ You are enrolled. Your CLO and PLO results will appear here once your teacher enters assessment marks.
+                </p>
+              </CardContent>
+            ) : (
             <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div>
                 <h4 className="mb-2 text-sm font-semibold text-slate-700">My score per CLO (pass mark {settings.clo_threshold}%)</h4>
@@ -86,6 +104,7 @@ export async function StudentResults({ user }: { user: User }) {
                 )}
               </div>
             </CardContent>
+            )}
           </Card>
         );
       })}

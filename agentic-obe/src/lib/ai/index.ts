@@ -8,23 +8,46 @@ import { analyzeClo, examWeeks, nlpExtract, suggestMappings } from './nlp';
 // Every result is a *suggestion* — the teacher reviews and approves it in the UI.
 // ============================================================================
 
-async function callGemini<T>(prompt: string): Promise<T> {
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Calls Gemini and parses its JSON reply. Busy/overloaded responses (429/500/503) are
+ * retried, then sent to a lighter fallback model, so a demand spike does not break the planner.
+ */
+async function callGemini<T>(prompt: string, opts: { budgetMs?: number } = {}): Promise<T> {
+  const deadline = Date.now() + (opts.budgetMs ?? 120_000);
   const cfg = await getGeminiConfig();
   if (!cfg) throw new Error('Gemini not configured');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
-  const text: string = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
-  return JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()) as T;
+  const models = cfg.model === FALLBACK_MODEL ? [cfg.model, cfg.model] : [cfg.model, cfg.model, FALLBACK_MODEL];
+  let lastError = 'Gemini did not answer in time';
+  for (let i = 0; i < models.length; i++) {
+    if (i > 0) await sleep(i === 1 ? 1500 : 500);
+    const remaining = deadline - Date.now();
+    if (remaining < 3000) break; // out of time: let the caller fall back to the NLP engine
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+      }),
+      signal: AbortSignal.timeout(Math.min(90_000, remaining)),
+    }).catch((e: Error) => {
+      lastError = e.name === 'TimeoutError' ? 'Gemini did not answer in time' : e.message;
+      return null;
+    });
+    if (!res) continue;
+    if (res.ok) {
+      const data = await res.json();
+      const text: string = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+      return JSON.parse(text.replace(/^```(json)?|```$/g, '').trim()) as T;
+    }
+    lastError = `Gemini HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`;
+    if (![429, 500, 503].includes(res.status)) break; // bad key / bad request: retrying will not help
+  }
+  throw new Error(/HTTP (429|503)|in time/.test(lastError) ? 'Gemini is busy right now (high demand) — please try again in a minute.' : lastError);
 }
 
 const BLOOMS: BloomLevel[] = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'];
@@ -93,7 +116,8 @@ ${text.slice(0, 20000)}
 
 export async function suggestCloPloMappings(
   clos: Array<{ id: number; number: number; description: string; bloom_level: BloomLevel }>,
-  plos: Array<{ id: number; number: number; title: string; description: string }>
+  plos: Array<{ id: number; number: number; title: string; description: string }>,
+  opts: { budgetMs?: number } = {}
 ): Promise<{ suggestions: MappingSuggestion[]; engine: 'gemini' | 'nlp'; notes?: string }> {
   const nlp = () => suggestMappings(clos, plos);
   if (!await getGeminiConfig()) return { suggestions: nlp(), engine: 'nlp' };
@@ -108,7 +132,7 @@ ${clos.map((c) => `CLO${c.number} (${c.bloom_level}): ${c.description}`).join('\
 PLOs:
 ${plos.map((p) => `PLO${p.number} ${p.title}: ${p.description}`).join('\n')}`;
   try {
-    const r = await callGemini<{ mappings: Array<{ clo: number; plo: number; weight: number; rationale: string }> }>(prompt);
+    const r = await callGemini<{ mappings: Array<{ clo: number; plo: number; weight: number; rationale: string }> }>(prompt, opts);
     const suggestions: MappingSuggestion[] = [];
     for (const m of r.mappings ?? []) {
       const clo = clos.find((c) => c.number === Number(m.clo));
@@ -123,4 +147,76 @@ ${plos.map((p) => `PLO${p.number} ${p.title}: ${p.description}`).join('\n')}`;
   } catch (e) {
     return { suggestions: nlp(), engine: 'nlp', notes: `Gemini failed (${(e as Error).message.slice(0, 100)}); used NLP engine.` };
   }
+}
+
+/** Quick live check of the configured key + model (used by Settings → Test connection). */
+export async function pingGemini(): Promise<{ ok: true; model: string; ms: number } | { ok: false; model?: string; error: string }> {
+  const cfg = await getGeminiConfig();
+  if (!cfg) return { ok: false, error: 'No Gemini API key is configured.' };
+  const started = Date.now();
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the single word OK.' }] }], generationConfig: { maxOutputTokens: 5 } }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      const reason =
+        res.status === 400 && /API key not valid|API_KEY_INVALID/i.test(body) ? 'The API key is not valid.'
+        : res.status === 403 ? 'The key is not allowed to use the Gemini API (check restrictions in Google AI Studio / Cloud Console).'
+        : res.status === 404 ? `Model "${cfg.model}" is not available for this key — try gemini-3.5-flash.`
+        : res.status === 429 ? 'Quota or rate limit reached for this key — wait a minute or check your plan.'
+        : `Gemini returned HTTP ${res.status}.`;
+      return { ok: false, model: cfg.model, error: reason };
+    }
+    return { ok: true, model: cfg.model, ms: Date.now() - started };
+  } catch (e) {
+    return { ok: false, model: cfg.model, error: (e as Error).name === 'TimeoutError' ? 'Gemini did not respond in 20 s.' : `Could not reach Gemini: ${(e as Error).message}` };
+  }
+}
+
+/** Draft a full course outline from just a title (Gemini only). The teacher reviews it before extraction. */
+export async function generateOutline(input: {
+  title: string;
+  code?: string;
+  creditHours?: number;
+  labCreditHours?: number;
+  totalWeeks?: number;
+  level?: string;
+  notes?: string;
+}): Promise<string> {
+  if (!(await getGeminiConfig())) throw new Error('Outline generation needs a Gemini API key — add it in Settings → AI Engine.');
+  const weeks = input.totalWeeks || 16;
+  const { mid, final } = examWeeks(weeks);
+  const credits = `${input.creditHours ?? 3}${input.labCreditHours ? ` (${input.creditHours ?? 3},${input.labCreditHours} lab)` : ''}`;
+  const prompt = `You are a university curriculum designer writing an Outcome-Based Education (OBE) course outline
+in the style used by Pakistani universities (HEC curriculum format).
+
+Course title: ${input.title}
+${input.code ? `Course code: ${input.code}\n` : ''}Credit hours: ${credits}
+Semester length: ${weeks} weeks (mid-term exam in week ${mid}, final exam in week ${final})
+${input.level ? `Level / program: ${input.level}\n` : ''}${input.notes ? `Teacher's notes: ${input.notes}\n` : ''}
+Write the outline as plain text (no markdown symbols like ** or #) with exactly these sections:
+Course Code: ...
+Course Title: ...
+Credit Hours: ...
+Prerequisites: ...
+Course Description: (3-4 sentences)
+Course Learning Outcomes:
+CLO1: <measurable outcome starting with a Bloom's verb> (Bloom level C1-C6)
+... 4 to 6 CLOs covering a range of Bloom levels
+Course Contents:
+1. Topic: subtopic, subtopic, subtopic
+... 10 to 14 numbered topics in teaching order, enough for ${weeks - 2} teaching weeks
+${input.labCreditHours ? 'Lab Contents:\n1. Lab: ...\n... 10 to 12 labs aligned with the theory topics\n' : ''}Recommended Books:
+1. ... (2-3 standard textbooks with authors and edition)
+
+Return ONLY JSON: {"outline": "<the full outline text with \n line breaks>"}`;
+  const out = await callGemini<{ outline?: string }>(prompt);
+  const text = (out.outline ?? '').replace(/\*\*/g, '').trim();
+  if (text.length < 100) throw new Error('Gemini returned an empty outline — please try again.');
+  return text;
 }

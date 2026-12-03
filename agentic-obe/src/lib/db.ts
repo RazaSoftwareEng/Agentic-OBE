@@ -154,6 +154,11 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   is_read INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS course_join_codes (
+  course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
+  code TEXT NOT NULL UNIQUE,
+  is_open INTEGER NOT NULL DEFAULT 1
+);
 CREATE INDEX IF NOT EXISTS idx_clos_course ON clos(course_id);
 CREATE INDEX IF NOT EXISTS idx_assess_course ON assessments(course_id);
 CREATE INDEX IF NOT EXISTS idx_questions_assess ON questions(assessment_id);
@@ -161,7 +166,7 @@ CREATE INDEX IF NOT EXISTS idx_students_course ON students(course_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_course ON sessions_plan(course_id);
 `;
 
-const TABLES = ['users', 'sessions', 'settings', 'programs', 'plos', 'courses', 'holidays', 'clos', 'clo_plo', 'weekly_plans', 'sessions_plan', 'assessments', 'questions', 'students', 'marks', 'actions_log', 'contact_messages'];
+const TABLES = ['users', 'sessions', 'settings', 'programs', 'plos', 'courses', 'holidays', 'clos', 'clo_plo', 'weekly_plans', 'sessions_plan', 'assessments', 'questions', 'students', 'marks', 'actions_log', 'contact_messages', 'course_join_codes'];
 
 /** Postgres flavour of SCHEMA. RLS is enabled with no policies so Supabase's public
  *  REST API (anon key) cannot read these tables; the server connects as the owner. */
@@ -265,7 +270,8 @@ async function postgresDriver(url: string): Promise<Driver> {
   const sql = postgres(url, {
     prepare: false, // required by Supabase's transaction pooler (port 6543)
     max: process.env.VERCEL ? 3 : local ? 1 : 10,
-    idle_timeout: 20,
+    // keep connections warm between clicks locally (a new TLS connection to the pooler costs ~0.5 s)
+    idle_timeout: process.env.VERCEL ? 20 : 600,
     connect_timeout: 15,
     ssl: local ? false : 'require',
     onnotice: () => {},
@@ -298,9 +304,13 @@ async function postgresDriver(url: string): Promise<Driver> {
       return (await sql.begin((t) => fn(wrap(t as unknown as Q, true)))) as never;
     },
     async migrate() {
-      const [{ ok, legacy }] = await sql.unsafe(
-        "SELECT to_regclass('contact_messages') IS NOT NULL AS ok, to_regclass('course_offerings') IS NOT NULL AS legacy"
+      // every table present -> nothing to do; any missing (e.g. a newly added one) -> run the idempotent schema
+      const [{ missing, legacy }] = await sql.unsafe(
+        `SELECT (SELECT COUNT(*) FROM unnest($1::text[]) t WHERE to_regclass(t) IS NULL)::int AS missing,
+                to_regclass('course_offerings') IS NOT NULL AS legacy`,
+        [TABLES]
       );
+      const ok = missing === 0;
       if (legacy) {
         throw new Error(
           'The database still has the obsolete prototype schema (course_offerings, profiles, UUID ids). ' +
@@ -379,7 +389,7 @@ async function localDriver(file: string): Promise<Driver> {
 }
 
 // --------------------------------------------------------------- Public ----
-const g = globalThis as unknown as { __obeDriver?: Promise<Driver> };
+const g = globalThis as unknown as { __obeDriver?: Promise<Driver>; __obeSchema?: string };
 const txStore = new AsyncLocalStorage<Executor>();
 
 export function isEphemeralDb(): boolean {
@@ -391,7 +401,17 @@ export function dbKind(): 'postgres' | 'turso' | 'local' {
 }
 
 async function driver(): Promise<Driver> {
+  // dev hot-reload: the cached connection was migrated with an older SCHEMA -> migrate again
+  if (g.__obeDriver && g.__obeSchema !== SCHEMA) {
+    const prev = g.__obeDriver;
+    g.__obeSchema = SCHEMA;
+    g.__obeDriver = prev.then(async (d) => {
+      await d.migrate();
+      return d;
+    });
+  }
   if (!g.__obeDriver) {
+    g.__obeSchema = SCHEMA;
     g.__obeDriver = (async () => {
       const pg = process.env.DATABASE_URL;
       const url = process.env.TURSO_DATABASE_URL;

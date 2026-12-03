@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Users, Upload, Plus, Trash2, PenLine } from 'lucide-react';
+import { Users, Upload, Plus, Trash2, PenLine, KeyRound, Lock, Unlock, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,10 @@ import { EmptyState, PageHeader, Textarea, th, td } from '@/components/ui/field'
 import { ActionForm, SubmitButton } from '@/components/ui/action-form';
 import { CoursePicker } from '@/components/course-picker';
 import { NoCourseActions } from '@/components/no-course-actions';
+import { CopyButton } from '@/components/ui/copy-button';
+import { all } from '@/lib/db';
+import { ensureJoinCode } from '@/lib/enroll';
+import { regenerateJoinCodeAction, toggleJoinAction } from '@/app/actions/enroll';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { canEditCourse, listAssessments, listClos, listCourses, listMarks, listQuestions, listStudents, resolveCourse } from '@/lib/queries';
 import { addStudentAction, deleteStudentAction, importMarksAction, importStudentsAction, saveMarksAction } from '@/app/actions/students';
@@ -24,12 +28,24 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       </div>
     );
   }
-  const editable = await canEditCourse(user, course.id);
-  const students = await listStudents(course.id);
-  const assessments = await listAssessments(course.id);
-  const questions = await listQuestions(course.id);
-  const marks = await listMarks(course.id);
-  const clos = await listClos(course.id);
+  // independent reads run together: each round trip to the database costs ~150 ms
+  const [editable, students, assessments, questions, marks, clos] = await Promise.all([
+    canEditCourse(user, course.id),
+    listStudents(course.id),
+    listAssessments(course.id),
+    listQuestions(course.id),
+    listMarks(course.id),
+    listClos(course.id),
+  ]);
+  const [join, accounts] = editable
+    ? await Promise.all([
+        ensureJoinCode(course.id),
+        all<{ full_name: string; email: string }>("SELECT full_name, email FROM users WHERE role = 'student' ORDER BY full_name"),
+      ])
+    : [null, []];
+  // registered student accounts not yet in this course -> quick pick in "Add Student"
+  const enrolledEmails = new Set(students.map((s) => s.email?.toLowerCase()).filter(Boolean));
+  const studentAccounts = accounts.filter((u) => !enrolledEmails.has(u.email.toLowerCase()));
   const markMap = new Map(marks.map((m) => [`${m.student_id}:${m.question_id}`, m.marks]));
   const selected = assessments.find((a) => a.id === Number(sp.assessment)) ?? assessments[0] ?? null;
   const qs = selected ? questions.filter((q) => q.assessment_id === selected.id) : [];
@@ -137,6 +153,36 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         </CardContent>
       </Card>
 
+      {/* ---------------- Self-enrolment (join code) ---------------- */}
+      {join && (
+        <Card className="overflow-hidden">
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-start gap-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100"><KeyRound className="h-5 w-5" /></span>
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-900">Student join code</h3>
+                <p className="mt-0.5 max-w-xl text-sm text-slate-500">
+                  Share this code with your class. Registered students open <strong>My Results → Join a course</strong>, enter the code and their roll number, and are enrolled in <strong>{course.code}</strong> automatically.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-xl border-2 border-dashed px-4 py-2 font-mono text-xl font-bold tracking-[0.3em] ${join.is_open ? 'border-indigo-300 bg-indigo-50/60 text-indigo-700' : 'border-slate-200 bg-slate-50 text-slate-400 line-through'}`}>{join.code}</span>
+              <CopyButton text={join.code} />
+              <Badge variant={join.is_open ? 'success' : 'default'} dot>{join.is_open ? 'Open' : 'Closed'}</Badge>
+              <ActionForm action={toggleJoinAction} inlineMessage>
+                <input type="hidden" name="course_id" value={course.id} />
+                <SubmitButton size="sm" variant="outline" pendingText="…">{join.is_open ? <><Lock className="h-3.5 w-3.5" /> Close</> : <><Unlock className="h-3.5 w-3.5" /> Open</>}</SubmitButton>
+              </ActionForm>
+              <ActionForm action={regenerateJoinCodeAction} confirm="Create a new code? The current code will stop working." inlineMessage>
+                <input type="hidden" name="course_id" value={course.id} />
+                <SubmitButton size="sm" variant="ghost" pendingText="…"><RefreshCw className="h-3.5 w-3.5" /> New code</SubmitButton>
+              </ActionForm>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* ---------------- Enrollment ---------------- */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -181,8 +227,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                 <ActionForm action={addStudentAction} resetOnSuccess className="space-y-3">
                   <input type="hidden" name="course_id" value={course.id} />
                   <Input id="roll_no" name="roll_no" label="Roll number" placeholder="25-CS-101" required />
-                  <Input id="name" name="name" label="Full name" required />
-                  <Input id="email" name="email" type="email" label="Email (optional)" />
+                  <Input id="name" name="name" label="Full name" placeholder={studentAccounts.length ? 'Auto-filled from the account if left empty' : undefined} />
+                  <Input id="email" name="email" type="email" label="Email (optional)" list="student-accounts" placeholder={studentAccounts.length ? 'Pick a registered student…' : undefined} />
+                  <datalist id="student-accounts">
+                    {studentAccounts.map((u) => <option key={u.email} value={u.email}>{u.full_name}</option>)}
+                  </datalist>
+                  {studentAccounts.length > 0 && <p className="text-xs text-slate-500">{studentAccounts.length} registered student account(s) not yet in this course — start typing in Email.</p>}
                   <SubmitButton size="sm">Enroll</SubmitButton>
                 </ActionForm>
               </CardContent>

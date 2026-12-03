@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Brain, CheckCircle2, FileText, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Brain, CheckCircle2, FileText, Loader2, Plus, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { CourseFields } from '@/components/course-fields';
 import { analyzeClo } from '@/lib/ai/nlp';
 import { BLOOM_LEVELS } from '@/lib/constants';
 import { savePlanAction } from '@/app/actions/course';
+import { generateOutlineAction } from '@/app/actions/outline';
 import type { BloomLevel, ExtractedPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -57,7 +58,45 @@ export function PlannerWizard({
   const [plan, setPlan] = useState<ExtractedPlan | null>(null);
   const [outline, setOutline] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [genTitle, setGenTitle] = useState('');
+  const [genLevel, setGenLevel] = useState('');
+  const [genNotes, setGenNotes] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [genMsg, setGenMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const existing = target === 'new' ? null : courses.find((c) => c.id === target) ?? null;
+  const existingTitle = existing?.label.split(' — ')[1]?.replace(/\s*\([^)]*\)$/, '') ?? '';
+
+  /** No outline yet: let Gemini draft one from the course title, then the teacher reviews it. */
+  async function generateOutline() {
+    setGenMsg(null);
+    const form = formRef.current ? new FormData(formRef.current) : new FormData();
+    const title = genTitle.trim() || String(form.get('title') ?? '').trim() || existingTitle;
+    if (title.length < 3) {
+      setGenMsg({ ok: false, text: 'Enter the course title first.' });
+      return;
+    }
+    setGenerating(true);
+    try {
+      const res = await generateOutlineAction({
+        title,
+        code: String(form.get('code') ?? '') || existing?.label.split(' — ')[0],
+        creditHours: Number(form.get('credit_hours')) || undefined,
+        labCreditHours: Number(form.get('lab_credit_hours')) || (existing?.has_lab ? 1 : 0),
+        totalWeeks: existing?.total_weeks ?? (Number(form.get('total_weeks')) || 16),
+        level: genLevel,
+        notes: genNotes,
+      });
+      if (res.ok) {
+        setFile(null);
+        setText(res.text);
+        setGenMsg({ ok: true, text: 'Outline drafted below — review or edit it, then click “Extract & Generate with AI”.' });
+      } else setGenMsg({ ok: false, text: res.error });
+    } catch {
+      setGenMsg({ ok: false, text: 'Could not reach the server — please try again.' });
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   async function extract() {
     setError(null);
@@ -181,6 +220,36 @@ export function PlannerWizard({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-md shadow-violet-500/30"><Wand2 className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-display text-base font-bold text-slate-900">No outline? Let AI write one</h3>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    {engine === 'gemini'
+                      ? 'Enter the course title — Gemini drafts a complete outline (description, CLOs, weekly contents, books). You review it before anything is saved.'
+                      : 'Needs a Gemini API key — an admin can add it in Settings → AI Engine.'}
+                  </p>
+                </div>
+              </div>
+              {engine === 'gemini' && (
+                <div className="mt-4 grid gap-3 md:grid-cols-[1.4fr_1fr_auto] md:items-end">
+                  <Input id="gen_title" label="Course title" placeholder={existingTitle || 'e.g. Object Oriented Programming'} value={genTitle} onChange={(e) => setGenTitle(e.target.value)} />
+                  <Input id="gen_level" label="Program / level (optional)" placeholder="e.g. BS Computer Science, 3rd semester" value={genLevel} onChange={(e) => setGenLevel(e.target.value)} />
+                  <Button type="button" className="h-10 gap-2 bg-gradient-to-b from-violet-500 to-indigo-600" onClick={generateOutline} disabled={generating}>
+                    {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing outline…</> : <><Wand2 className="h-4 w-4" /> Generate outline</>}
+                  </Button>
+                  <div className="md:col-span-3">
+                    <Input id="gen_notes" label="Anything to include? (optional)" placeholder="e.g. focus on Java, include a semester project, cover design patterns" value={genNotes} onChange={(e) => setGenNotes(e.target.value)} />
+                  </div>
+                </div>
+              )}
+              {genMsg && (
+                <p className={cn('mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm', genMsg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700')}>
+                  {genMsg.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />} {genMsg.text}
+                </p>
+              )}
+            </div>
             <label
               onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}

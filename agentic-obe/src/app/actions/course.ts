@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { all, get, run, tx } from '@/lib/db';
+import { all, batch, get, run, type Statement } from '@/lib/db';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { suggestCloPloMappings } from '@/lib/ai';
 import { generateSchedule, replaceClos, replaceWeeklyPlan, type Blueprint } from '@/lib/obe/service';
@@ -179,12 +179,14 @@ export async function savePlanAction(_: ActionResult, fd: FormData): Promise<Act
     );
     const programId = (await get<{ program_id: number }>('SELECT program_id FROM courses WHERE id = ?', courseId))!.program_id;
     const plos = await all<{ id: number; number: number; title: string; description: string }>('SELECT * FROM plos WHERE program_id = ? ORDER BY number', programId);
-    const { suggestions } = await suggestCloPloMappings(savedClos, plos);
-    await tx(async () => {
-      for (const s of suggestions) {
-        await run('INSERT INTO clo_plo (clo_id, plo_id, weight, approved, ai_suggested, rationale) VALUES (?, ?, ?, 0, 1, ?) ON CONFLICT (clo_id, plo_id) DO UPDATE SET weight = excluded.weight, approved = excluded.approved, ai_suggested = excluded.ai_suggested, rationale = excluded.rationale', s.clo_id, s.plo_id, s.weight, s.rationale);
-      }
-    });
+    // suggestions only (approved later): never let a slow/busy Gemini hold up the save
+    const { suggestions } = await suggestCloPloMappings(savedClos, plos, { budgetMs: 20_000 });
+    await batch(
+      suggestions.map((s): Statement => [
+        'INSERT INTO clo_plo (clo_id, plo_id, weight, approved, ai_suggested, rationale) VALUES (?, ?, ?, 0, 1, ?) ON CONFLICT (clo_id, plo_id) DO UPDATE SET weight = excluded.weight, approved = excluded.approved, ai_suggested = excluded.ai_suggested, rationale = excluded.rationale',
+        [s.clo_id, s.plo_id, s.weight, s.rationale],
+      ])
+    );
     await generateSchedule(courseId, readBlueprint(fd), true);
     return ok();
   });

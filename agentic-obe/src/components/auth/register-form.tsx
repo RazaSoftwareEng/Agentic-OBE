@@ -37,7 +37,7 @@ export function RegisterForm() {
         </div>
       </fieldset>
 
-      <Input id="full_name" name="full_name" label="Full Name" placeholder="Ali Raza" icon={User} required autoComplete="name" />
+      <Input id="full_name" name="full_name" label="Full Name" placeholder="Enter your full name" icon={User} required autoComplete="name" />
       <Input id="email" name="email" label="Email Address" type="email" placeholder="you@university.edu" icon={Mail} required autoComplete="email" />
       <PasswordInput id="password" name="password" label="Password" placeholder="At least 6 characters" icon={Lock} required minLength={6} autoComplete="new-password" />
       <Input id="department" name="department" label="Department" placeholder="Computer Science" icon={Building2} />

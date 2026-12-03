@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -51,7 +52,8 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+/** Cached per request: the layout and the page both ask who is signed in. */
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<User | null> {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -62,7 +64,7 @@ export async function getCurrentUser(): Promise<User | null> {
   );
   if (!user || user.expires_at < Date.now()) return null;
   return { id: user.id, email: user.email, full_name: user.full_name, role: user.role, department: user.department };
-}
+});
 
 /** Use in pages and server actions: redirects to /login when signed out. */
 export async function requireUser(roles?: UserRole[]): Promise<User> {

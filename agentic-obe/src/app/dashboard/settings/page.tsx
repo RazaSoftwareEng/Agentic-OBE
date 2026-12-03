@@ -8,7 +8,7 @@ import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { all } from '@/lib/db';
 import { listHolidays } from '@/lib/queries';
 import { getGeminiConfig, getSettings } from '@/lib/settings';
-import { addHolidayAction, deleteHolidayAction, saveAiSettingsAction, saveSettingsAction } from '@/app/actions/settings';
+import { addHolidayAction, deleteHolidayAction, saveAiSettingsAction, saveSettingsAction, testAiAction } from '@/app/actions/settings';
 import { formatDate } from '@/lib/utils';
 import { ProgramForm } from '../courses/program-form';
 import { deleteMessageAction, markMessageReadAction } from '@/app/actions/contact';
@@ -64,14 +64,21 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           {admin ? (
+            <>
             <ActionForm action={saveAiSettingsAction} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Input id="gemini_api_key" name="gemini_api_key" type="password" label="Gemini API key" placeholder={s.gemini_api_key ? '•••••••• (saved — leave blank to keep)' : 'AIza…'} autoComplete="off" />
                 <Input id="gemini_model" name="gemini_model" label="Model" defaultValue={s.gemini_model} />
               </div>
               <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="clear_key" className="h-4 w-4" /> Remove the saved key</label>
-              <SubmitButton>Save AI Settings</SubmitButton>
+              <SubmitButton pendingText="Saving & testing…">Save AI Settings</SubmitButton>
             </ActionForm>
+            {gemini && (
+              <ActionForm action={testAiAction} className="mt-3 border-t border-slate-100 pt-3">
+                <SubmitButton size="sm" variant="outline" pendingText="Testing…">Test connection</SubmitButton>
+              </ActionForm>
+            )}
+            </>
           ) : (
             <p className="text-sm text-slate-500">Ask your HOD/Admin to configure the AI key.</p>
           )}

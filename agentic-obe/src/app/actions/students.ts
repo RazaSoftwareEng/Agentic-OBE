@@ -8,10 +8,14 @@ export async function addStudentAction(_: ActionResult, fd: FormData): Promise<A
     const courseId = num(fd, 'course_id');
     await requireCourseEditor(courseId);
     const roll = str(fd, 'roll_no');
-    const name = str(fd, 'name');
-    if (!roll || !name) return fail('Roll number and name are required.');
+    const email = str(fd, 'email').toLowerCase();
+    // name may be left empty when the email belongs to a registered student account
+    const account = !str(fd, 'name') && email ? await get<{ full_name: string }>('SELECT full_name FROM users WHERE lower(email) = ?', email) : null;
+    const name = str(fd, 'name') || account?.full_name || '';
+    if (!roll || !name) return fail('Roll number and name are required (or pick a registered student email).');
+    if (email && await get('SELECT id FROM students WHERE course_id = ? AND lower(email) = ?', courseId, email)) return fail(`${email} is already enrolled in this course.`);
     if (await get('SELECT id FROM students WHERE course_id = ? AND roll_no = ?', courseId, roll)) return fail(`Roll number ${roll} is already enrolled.`);
-    await run('INSERT INTO students (course_id, roll_no, name, email) VALUES (?, ?, ?, ?)', courseId, roll, name, str(fd, 'email').toLowerCase() || null);
+    await run('INSERT INTO students (course_id, roll_no, name, email) VALUES (?, ?, ?, ?)', courseId, roll, name, email || null);
     refreshAll();
     return ok(`${name} enrolled.`);
   });

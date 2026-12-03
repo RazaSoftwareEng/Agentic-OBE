@@ -3,6 +3,7 @@
 import { get, run } from '@/lib/db';
 import { requireUser, STAFF_ROLES } from '@/lib/auth';
 import { saveSettings } from '@/lib/settings';
+import { pingGemini } from '@/lib/ai';
 import { fail, guard, num, ok, refreshAll, requireCourseEditor, str, type ActionResult } from './common';
 
 export async function saveSettingsAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -26,12 +27,25 @@ export async function saveAiSettingsAction(_: ActionResult, fd: FormData): Promi
   return guard(async () => {
     await requireUser(['admin', 'hod']);
     const key = str(fd, 'gemini_api_key');
-    const values: Record<string, string> = { gemini_model: str(fd, 'gemini_model') || 'gemini-2.5-flash' };
+    const values: Record<string, string> = { gemini_model: str(fd, 'gemini_model') || 'gemini-3.5-flash' };
     if (fd.get('clear_key') === 'on') values.gemini_api_key = '';
     else if (key) values.gemini_api_key = key;
     await saveSettings(values);
     refreshAll();
-    return ok(values.gemini_api_key === '' ? 'API key removed — the built-in NLP engine will be used.' : 'AI settings saved.');
+    if (values.gemini_api_key === '') return ok('API key removed — the built-in NLP engine will be used.');
+    // check the key right away so a typo is caught here, not later in the planner
+    const ping = await pingGemini();
+    return ping.ok
+      ? ok(`AI settings saved. Gemini (${ping.model}) is connected — replied in ${ping.ms} ms.`)
+      : fail(`Settings saved, but Gemini is NOT working: ${ping.error} The planner will keep using the built-in NLP engine until this is fixed.`);
+  });
+}
+
+export async function testAiAction(): Promise<ActionResult> {
+  return guard(async () => {
+    await requireUser(['admin', 'hod']);
+    const ping = await pingGemini();
+    return ping.ok ? ok(`Gemini (${ping.model}) is connected — replied in ${ping.ms} ms.`) : fail(ping.error);
   });
 }
 

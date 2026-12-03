@@ -16,8 +16,8 @@ export default async function DashboardPage() {
   const user = await requireUser();
   if (user.role === 'student') return <StudentResults user={user} />;
 
-  const courses = (await listCourses(user)).filter((c) => c.status !== 'completed');
-  const model = await getRiskModel();
+  const [allCourses, model] = await Promise.all([listCourses(user), getRiskModel()]);
+  const courses = allCourses.filter((c) => c.status !== 'completed');
   const analyses = await Promise.all(courses.map(async (c) => ({ course: c, ...(await runCourseAnalysis(c, model)) })));
 
   const totalClos = analyses.reduce((s, a) => s + a.bundle.clos.length, 0);

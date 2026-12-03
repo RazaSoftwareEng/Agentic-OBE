@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, BookOpen, Target, ClipboardCheck, BarChart3, FileText, Settings,
-  ChevronsLeft, ChevronsRight, GraduationCap, Users, Brain, Award, X, Sparkles, UserCog, UserCircle2,
+  ChevronsLeft, ChevronsRight, GraduationCap, Users, Brain, Award, X, Sparkles, UserCog, UserCircle2, ClipboardList,
 } from 'lucide-react';
 
 type NavItem = { name: string; href: string; icon: React.ElementType; roles?: string[] };
@@ -26,6 +26,7 @@ const STAFF_NAV: NavGroup[] = [
       { name: 'CLO/PLO Management', href: '/dashboard/mapping', icon: Target },
       { name: 'Assessments', href: '/dashboard/assessments', icon: ClipboardCheck },
       { name: 'Students & Marks', href: '/dashboard/students', icon: Users },
+      { name: 'Enrollments', href: '/dashboard/enrollments', icon: ClipboardList },
     ],
   },
   {

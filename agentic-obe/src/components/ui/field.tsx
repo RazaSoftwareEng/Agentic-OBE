@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 export const fieldClass =
@@ -80,9 +81,33 @@ export function EmptyState({ icon: Icon, title, children }: { icon: React.Elemen
   );
 }
 
-export function Stat({ label, value, sub, icon, tone = 'blue' }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ElementType; tone?: Tone }) {
-  return (
-    <div className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_-6px_rgba(15,23,42,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-12px_rgba(15,23,42,0.18)]">
+export function Stat({
+  label,
+  value,
+  sub,
+  icon,
+  tone = 'blue',
+  href,
+  active,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  icon: React.ElementType;
+  tone?: Tone;
+  /** makes the whole card a link */
+  href?: string;
+  /** highlighted (e.g. the currently applied filter) */
+  active?: boolean;
+}) {
+  const body = (
+    <div
+      className={cn(
+        'group relative h-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_16px_-6px_rgba(15,23,42,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-12px_rgba(15,23,42,0.18)]',
+        href && 'cursor-pointer hover:border-indigo-200',
+        active && 'border-indigo-400 ring-4 ring-indigo-500/15'
+      )}
+    >
       <div className={cn('pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-[0.08] blur-2xl transition-opacity group-hover:opacity-[0.16]', TONES[tone].glow)} />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -92,7 +117,19 @@ export function Stat({ label, value, sub, icon, tone = 'blue' }: { label: string
         </div>
         <IconChip icon={icon} tone={tone} size="sm" className="sm:h-11 sm:w-11 sm:rounded-xl" />
       </div>
+      {href && (
+        <p className="relative mt-2 text-xs font-semibold text-indigo-600 opacity-70 transition-opacity group-hover:opacity-100">
+          {active ? 'Showing below · click to clear' : 'View details →'}
+        </p>
+      )}
     </div>
+  );
+  return href ? (
+    <Link href={href} aria-current={active ? 'true' : undefined} className="block rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/30">
+      {body}
+    </Link>
+  ) : (
+    body
   );
 }
 

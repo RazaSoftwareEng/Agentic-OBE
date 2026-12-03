@@ -12,19 +12,23 @@ import { changeRoleAction, createUserAction, deleteUserAction, importUsersAction
 import { cn } from '@/lib/utils';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Admin', hod: 'HOD', teacher: 'Teacher', student: 'Student' };
+const ROLE_PLURAL: Record<string, string> = { admin: 'Administrators', hod: 'Heads of Department', teacher: 'Teachers', student: 'Students' };
 const ROLE_BADGE: Record<string, 'info' | 'default' | 'success' | 'warning'> = { admin: 'info', hod: 'default', teacher: 'success', student: 'warning' };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   const me = await requireUser(['admin', 'hod']);
   const { role: filter } = await searchParams;
-  const users = await all<{ id: number; full_name: string; email: string; role: string; department: string | null; password_hash: string; courses: number }>(
+  const users = await all<{ id: number; full_name: string; email: string; role: string; department: string | null; password_hash: string; courses: number; enrolled: number }>(
     `SELECT u.id, u.full_name, u.email, u.role, u.department, u.password_hash,
-            (SELECT COUNT(*) FROM courses c WHERE c.teacher_id = u.id) AS courses
+            (SELECT COUNT(*) FROM courses c WHERE c.teacher_id = u.id) AS courses,
+            (SELECT COUNT(*) FROM students s WHERE lower(s.email) = lower(u.email)) AS enrolled
        FROM users u ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'hod' THEN 1 WHEN 'teacher' THEN 2 ELSE 3 END, u.full_name`
   );
   const count = (r: string) => users.filter((u) => u.role === r).length;
   const shown = filter && ROLE_LABEL[filter] ? users.filter((u) => u.role === filter) : users;
   const canManage = (role: string) => me.role === 'admin' || ['teacher', 'student'].includes(role);
+  // click a card to list that role below; click the active card again to clear
+  const cardHref = (r: string) => (filter === r ? '/dashboard/users#all-users' : `/dashboard/users?role=${r}#all-users`);
   const roleOptions = me.role === 'admin' ? ['teacher', 'student', 'hod', 'admin'] : ['teacher', 'student'];
 
   return (
@@ -32,10 +36,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <PageHeader icon={Users} tone="purple" title="Users & Access" description="Create accounts for teachers, HODs and students, set roles and reset passwords." />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Administrators" value={count('admin')} icon={ShieldCheck} tone="purple" />
-        <Stat label="Heads of Dept." value={count('hod')} icon={ShieldCheck} tone="blue" />
-        <Stat label="Teachers" value={count('teacher')} icon={BookOpen} tone="green" />
-        <Stat label="Students" value={count('student')} icon={GraduationCap} tone="orange" />
+        <Stat label="Administrators" value={count('admin')} icon={ShieldCheck} tone="purple" href={cardHref('admin')} active={filter === 'admin'} />
+        <Stat label="Heads of Dept." value={count('hod')} icon={ShieldCheck} tone="blue" href={cardHref('hod')} active={filter === 'hod'} />
+        <Stat label="Teachers" value={count('teacher')} icon={BookOpen} tone="green" href={cardHref('teacher')} active={filter === 'teacher'} />
+        <Stat label="Students" value={count('student')} icon={GraduationCap} tone="orange" href={cardHref('student')} active={filter === 'student'} />
       </div>
 
       <div className="flex gap-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sm text-sky-900">
@@ -91,15 +95,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </Card>
       </div>
 
-      <Card>
+      <Card id="all-users" className="scroll-mt-24">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle>All users <span className="font-normal text-slate-400">({shown.length})</span></CardTitle>
+            <CardTitle>{filter && ROLE_LABEL[filter] ? `${ROLE_PLURAL[filter]}` : 'All users'} <span className="font-normal text-slate-400">({shown.length})</span></CardTitle>
             <div className="flex flex-wrap gap-1.5">
               {[['', 'All'], ['admin', 'Admins'], ['hod', 'HODs'], ['teacher', 'Teachers'], ['student', 'Students']].map(([r, label]) => (
                 <Link
                   key={r}
-                  href={r ? `/dashboard/users?role=${r}` : '/dashboard/users'}
+                  href={r ? `/dashboard/users?role=${r}#all-users` : '/dashboard/users#all-users'}
                   className={cn('rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset', (filter ?? '') === r ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50')}
                 >
                   {label}
@@ -136,7 +140,15 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                         <Badge variant={ROLE_BADGE[u.role]}>{ROLE_LABEL[u.role]}</Badge>
                       )}
                     </td>
-                    <td className={td}>{u.courses || '—'}</td>
+                    <td className={td}>
+                      {u.role === 'student' ? (
+                        <Link href={`/dashboard/enrollments?q=${encodeURIComponent(u.email)}#list`} className="text-xs font-semibold text-indigo-600 hover:underline">
+                          {u.enrolled ? `${u.enrolled} enrolled` : 'Not enrolled'} · manage
+                        </Link>
+                      ) : (
+                        u.courses || '—'
+                      )}
+                    </td>
                     <td className={td}>
                       <span className="text-xs text-slate-500">{viaSupabase ? 'Supabase Auth' : 'Password'}</span>
                     </td>
