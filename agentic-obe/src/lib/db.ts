@@ -213,6 +213,8 @@ interface Driver extends Executor {
   kind: 'postgres' | 'turso' | 'local';
   transaction<T>(fn: (tx: Executor) => Promise<T>): Promise<T>;
   migrate(): Promise<void>;
+  /** close connections (postgres only) */
+  close?(): Promise<void>;
 }
 
 // ---------------------------------------------------------------- Turso ----
@@ -300,6 +302,9 @@ async function postgresDriver(url: string): Promise<Driver> {
   return {
     kind: 'postgres',
     ...wrap(sql, false),
+    async close() {
+      await sql.end({ timeout: 5 }).catch(() => {});
+    },
     async transaction(fn) {
       return (await sql.begin((t) => fn(wrap(t as unknown as Q, true)))) as never;
     },
@@ -389,7 +394,7 @@ async function localDriver(file: string): Promise<Driver> {
 }
 
 // --------------------------------------------------------------- Public ----
-const g = globalThis as unknown as { __obeDriver?: Promise<Driver>; __obeSchema?: string };
+const g = globalThis as unknown as { __obeDriver?: Promise<Driver>; __obeSchema?: string; __obeLastUsed?: number; __obeInFlight?: number };
 const txStore = new AsyncLocalStorage<Executor>();
 
 export function isEphemeralDb(): boolean {
@@ -400,7 +405,22 @@ export function dbKind(): 'postgres' | 'turso' | 'local' {
   return process.env.DATABASE_URL ? 'postgres' : process.env.TURSO_DATABASE_URL ? 'turso' : 'local';
 }
 
+/** Drop the cached connection pool; the next query opens fresh connections. */
+function resetDriver() {
+  const old = g.__obeDriver;
+  g.__obeDriver = undefined;
+  old?.then((d) => d.close?.()).catch(() => {});
+}
+
+// Serverless: Vercel freezes the function between requests and the pooler drops idle sockets
+// meanwhile. Reusing such a dead socket hangs, so after a quiet spell start with a fresh pool
+// (the app and database share a region, so reconnecting costs only a few ms).
+const STALE_AFTER_MS = 15_000;
+
 async function driver(): Promise<Driver> {
+  if (process.env.VERCEL && g.__obeDriver && !g.__obeInFlight && g.__obeLastUsed && Date.now() - g.__obeLastUsed > STALE_AFTER_MS) {
+    resetDriver();
+  }
   // dev hot-reload: the cached connection was migrated with an older SCHEMA -> migrate again
   if (g.__obeDriver && g.__obeSchema !== SCHEMA) {
     const prev = g.__obeDriver;
@@ -433,33 +453,71 @@ async function driver(): Promise<Driver> {
   return g.__obeDriver;
 }
 
-/** The executor for the current context: an open transaction if inside tx(), else the client. */
-async function current(): Promise<Executor> {
-  return txStore.getStore() ?? (await driver());
+
+/** Tracks activity so driver() can tell a fresh request from a thawed, idle function. */
+async function track<T>(fn: () => Promise<T>): Promise<T> {
+  g.__obeInFlight = (g.__obeInFlight ?? 0) + 1;
+  try {
+    return await fn();
+  } finally {
+    g.__obeInFlight! -= 1;
+    g.__obeLastUsed = Date.now();
+  }
+}
+
+const READ_TIMEOUT_MS = 10_000;
+
+/** Reads are safe to repeat: if one hangs (dead socket), reset the pool and try once more. */
+async function read(sql: string, params: Param[]): Promise<Row[]> {
+  const tx = txStore.getStore();
+  if (tx) return tx.query(sql, params);
+  return track(async () => {
+    const attempt = async () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error('Database query timed out'), { code: 'OBE_TIMEOUT' })), READ_TIMEOUT_MS);
+      });
+      try {
+        return await Promise.race([(await driver()).query(sql, params), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    try {
+      return await attempt();
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'OBE_TIMEOUT' || dbKind() !== 'postgres') throw e;
+      resetDriver();
+      return attempt();
+    }
+  });
 }
 
 export async function all<T>(sql: string, ...params: Param[]): Promise<T[]> {
-  return (await (await current()).query(sql, params)) as T[];
+  return (await read(sql, params)) as T[];
 }
 
 export async function get<T>(sql: string, ...params: Param[]): Promise<T | undefined> {
-  return (await (await current()).query(sql, params))[0] as T | undefined;
+  return (await read(sql, params))[0] as T | undefined;
 }
 
 export async function run(sql: string, ...params: Param[]) {
-  return (await current()).exec(sql, params);
+  const tx = txStore.getStore();
+  if (tx) return tx.exec(sql, params);
+  return track(async () => (await driver()).exec(sql, params));
 }
 
 /** Run many write statements atomically in one round trip (fast on Turso). */
 export async function batch(stmts: Statement[]) {
-  return (await current()).batch(stmts);
+  const tx = txStore.getStore();
+  if (tx) return tx.batch(stmts);
+  return track(async () => (await driver()).batch(stmts));
 }
 
 /** Interactive transaction: all/get/run inside `fn` use the transaction. */
 export async function tx<T>(fn: () => Promise<T>): Promise<T> {
   if (txStore.getStore()) return fn();
-  const d = await driver();
-  return d.transaction((t) => txStore.run(t, fn));
+  return track(async () => (await driver()).transaction((t) => txStore.run(t, fn)));
 }
 
 export function parseJson<T>(value: string | null | undefined, fallback: T): T {
