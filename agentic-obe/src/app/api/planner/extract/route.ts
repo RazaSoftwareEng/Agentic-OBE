@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser, STAFF_ROLES } from '@/lib/auth';
-import { extractPlan } from '@/lib/ai';
+import { extractPlan, transcribeOutline } from '@/lib/ai';
 import { analyzeClo } from '@/lib/ai/nlp';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60; // Gemini calls can take a while
+export const maxDuration = 120; // reading photos + Gemini extraction can take a while
+
+const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif' };
+
+const isImage = (f: File) => f.type.startsWith('image/') || !!IMAGE_TYPES[f.name.toLowerCase().split('.').pop() ?? ''];
+const imageMime = (f: File) => (f.type.startsWith('image/') ? f.type : IMAGE_TYPES[f.name.toLowerCase().split('.').pop() ?? '']);
 
 async function fileToText(file: File): Promise<string> {
   const name = file.name.toLowerCase();
@@ -13,7 +18,10 @@ async function fileToText(file: File): Promise<string> {
     const { extractText, getDocumentProxy } = await import('unpdf');
     const pdf = await getDocumentProxy(buf);
     const { text } = await extractText(pdf, { mergePages: true });
-    return Array.isArray(text) ? text.join('\n') : text;
+    const plain = (Array.isArray(text) ? text.join('\n') : text).trim();
+    // a scanned PDF has no text layer: read the pages with Gemini vision instead
+    if (plain.replace(/\s+/g, '').length < 30) return transcribeOutline([{ mimeType: 'application/pdf', data: Buffer.from(buf) }]);
+    return plain;
   }
   if (name.endsWith('.docx')) {
     const mammoth = await import('mammoth');
@@ -23,7 +31,19 @@ async function fileToText(file: File): Promise<string> {
   if (name.endsWith('.txt') || name.endsWith('.md') || file.type.startsWith('text/')) {
     return new TextDecoder().decode(buf);
   }
-  throw new Error('Unsupported file type — upload a PDF, DOCX or TXT file.');
+  throw new Error('Unsupported file type — upload images (JPG/PNG), a PDF, DOCX or TXT file.');
+}
+
+/** All uploaded files -> outline text. Several images are read together as pages of one outline. */
+async function filesToText(files: File[]): Promise<string> {
+  const images = files.filter(isImage);
+  const others = files.filter((f) => !isImage(f));
+  const parts: string[] = [];
+  if (images.length) {
+    parts.push(await transcribeOutline(await Promise.all(images.map(async (f) => ({ mimeType: imageMime(f), data: Buffer.from(await f.arrayBuffer()) })))));
+  }
+  for (const f of others) parts.push(await fileToText(f));
+  return parts.join('\n\n');
 }
 
 export async function POST(req: Request) {
@@ -31,14 +51,20 @@ export async function POST(req: Request) {
   if (!user || !STAFF_ROLES.includes(user.role)) return NextResponse.json({ error: 'Not allowed' }, { status: 401 });
   try {
     const fd = await req.formData();
-    const file = fd.get('file');
+    const files = fd.getAll('file').filter((f): f is File => typeof f === 'object' && (f as File).size > 0).slice(0, 10);
     let text = String(fd.get('text') ?? '');
-    if (file && typeof file === 'object' && (file as File).size > 0) {
-      if ((file as File).size > 10 * 1024 * 1024) throw new Error('File is larger than 10 MB.');
-      text = await fileToText(file as File);
+    if (files.length) {
+      if (files.reduce((n, f) => n + f.size, 0) > 10 * 1024 * 1024) throw new Error('Files are larger than 10 MB in total.');
+      text = await filesToText(files);
     }
     text = text.trim();
-    if (text.length < 30) throw new Error('The outline is too short — paste the course contents or upload the outline file.');
+    if (text.length < 30) {
+      throw new Error(
+        files.length
+          ? 'Could not read enough text from the file. If it is a photo or scan, make sure a Gemini key is set (Settings → AI Engine) and the photo is clear.'
+          : 'The outline is too short — paste the course contents or upload the outline file.'
+      );
+    }
     const totalWeeks = Math.min(20, Math.max(8, Number(fd.get('total_weeks')) || 16));
     const hasLab = fd.get('has_lab') === 'true';
     const plan = await extractPlan(text, { totalWeeks, hasLab });

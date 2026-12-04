@@ -23,34 +23,38 @@ export default async function StudentReport({ params }: { params: Promise<{ id: 
       back={user.role === 'student' ? '/dashboard' : `/dashboard/analytics?course=${course.id}`}
     >
       <RSection title="CLO Achievement">
-        <table className="w-full border-collapse">
-          <thead><tr><th className={rth}>CLO</th><th className={rth}>Statement</th><th className={rth}>Marks</th><th className={rth}>Score</th><th className={rth}>Class average</th><th className={rth}>Status (≥ {settings.clo_threshold}%)</th></tr></thead>
-          <tbody>
-            {analysis.cloAtt.map((c) => {
-              const s = me.clo[c.clo.id];
-              return (
-                <tr key={c.clo.id}>
-                  <td className={rtd}>CLO {c.clo.number}</td>
-                  <td className={rtd}>{c.clo.description}</td>
-                  <td className={rtd}>{s?.max ? `${s.obtained} / ${s.max}` : '—'}</td>
-                  <td className={rtd}>{s?.pct ?? '—'}{s?.pct !== null && s?.pct !== undefined && '%'}</td>
-                  <td className={rtd}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
-                  <td className={rtd}>{s?.pct === null || s?.pct === undefined ? 'Pending' : s.pct >= settings.clo_threshold ? 'Attained' : 'Not attained'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead><tr><th className={rth}>CLO</th><th className={rth}>Statement</th><th className={rth}>Marks</th><th className={rth}>Score</th><th className={rth}>Class average</th><th className={rth}>Status (≥ {settings.clo_threshold}%)</th></tr></thead>
+            <tbody>
+              {analysis.cloAtt.map((c) => {
+                const s = me.clo[c.clo.id];
+                return (
+                  <tr key={c.clo.id}>
+                    <td className={rtd}>CLO {c.clo.number}</td>
+                    <td className={rtd}>{c.clo.description}</td>
+                    <td className={rtd}>{s?.max ? `${s.obtained} / ${s.max}` : '—'}</td>
+                    <td className={rtd}>{s?.pct ?? '—'}{s?.pct !== null && s?.pct !== undefined && '%'}</td>
+                    <td className={rtd}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
+                    <td className={rtd}>{s?.pct === null || s?.pct === undefined ? 'Pending' : s.pct >= settings.clo_threshold ? 'Attained' : 'Not attained'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </RSection>
       <RSection title="PLO Contribution">
-        <table className="w-full border-collapse">
-          <thead><tr><th className={rth}>PLO</th><th className={rth}>Score</th></tr></thead>
-          <tbody>
-            {plos.filter((p) => me.plo[p.id] !== undefined).map((p) => (
-              <tr key={p.id}><td className={rtd}>PLO {p.number} — {p.title}</td><td className={rtd}>{me.plo[p.id] ?? '—'}{me.plo[p.id] !== null && '%'}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead><tr><th className={rth}>PLO</th><th className={rth}>Score</th></tr></thead>
+            <tbody>
+              {plos.filter((p) => me.plo[p.id] !== undefined).map((p) => (
+                <tr key={p.id}><td className={rtd}>PLO {p.number} — {p.title}</td><td className={rtd}>{me.plo[p.id] ?? '—'}{me.plo[p.id] !== null && '%'}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </RSection>
       <RSection title="Summary">
         <p className="text-sm">Weighted course score over conducted assessments: <strong>{me.grade ?? '—'}%</strong>.</p>

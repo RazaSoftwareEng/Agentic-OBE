@@ -66,13 +66,15 @@ export function AttainmentBarChart({ data, target, targetLabel, unit = '%', heig
 /** Horizontal bars for long category names, e.g. PLO attainment. */
 export function HorizontalBarChart({ data, target, unit = '%' }: { data: Row[]; target?: number; unit?: string }) {
   const height = Math.max(160, data.length * 34 + 40);
+  // label column only as wide as the longest label (keeps the bars wide on phones)
+  const labelWidth = Math.min(150, Math.max(48, Math.max(0, ...data.map((d) => String(d.label).length)) * 7 + 14));
   return (
     <div>
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ top: 8, right: 24, bottom: 4, left: 8 }} barCategoryGap="24%">
         <CartesianGrid horizontal={false} stroke={GRID} />
         <XAxis type="number" domain={[0, 100]} tick={{ fill: INK_2, fontSize: 12 }} axisLine={false} tickLine={false} unit={unit} />
-        <YAxis type="category" dataKey="label" width={150} tick={{ fill: INK_2, fontSize: 12 }} axisLine={{ stroke: GRID }} tickLine={false} />
+        <YAxis type="category" dataKey="label" width={labelWidth} tick={{ fill: INK_2, fontSize: 12 }} axisLine={{ stroke: GRID }} tickLine={false} />
         <Tooltip cursor={{ fill: 'rgba(42,120,214,0.06)' }} content={<ChartTooltip unit={unit} />} />
         {target !== undefined && <ReferenceLine x={target} stroke={INK_2} strokeDasharray="4 4" />}
         <Bar dataKey="value" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={22} />

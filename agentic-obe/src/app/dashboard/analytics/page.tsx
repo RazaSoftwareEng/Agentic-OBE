@@ -60,7 +60,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>CLO Attainment</CardTitle>
@@ -71,26 +71,43 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               target={settings.clo_target}
               data={cloAtt.map((c) => ({ label: `CLO ${c.clo.number}`, value: c.attainmentPct, detail: `${c.clo.description} · avg score ${c.avgPct ?? '—'}%` }))}
             />
-            <table className="mt-4 w-full">
-              <thead className="border-b border-slate-200"><tr><th className={th}>CLO</th><th className={th}>Assessed by</th><th className={th}>Avg score</th><th className={th}>Attained</th><th className={th}>Status</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {cloAtt.map((c) => (
-                  <tr key={c.clo.id}>
-                    <td className={`${td} whitespace-nowrap`} title={c.clo.description}>CLO {c.clo.number} <span className="text-xs text-slate-400">{c.clo.bloom_level}</span></td>
-                    <td className={`${td} text-xs text-slate-500`}>{c.assessedBy.join(', ') || '—'}</td>
-                    <td className={td}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
-                    <td className={td}>{c.assessedStudents ? `${c.attainedCount}/${c.assessedStudents} (${c.attainmentPct}%)` : '—'}</td>
-                    <td className={td}>
-                      {c.achieved === null ? <span className="text-slate-400">not measured</span> : c.achieved ? (
-                        <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-4 w-4" /> Achieved</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-red-700"><XCircle className="h-4 w-4" /> Below target</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="mt-4 w-full">
+                <thead className="border-b border-slate-200"><tr><th className={th}>CLO</th><th className={`${th} hidden md:table-cell`}>Assessed by</th><th className={th}>Avg score</th><th className={th}>Attained</th><th className={`${th} hidden sm:table-cell`}>Status</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {cloAtt.map((c) => (
+                    <tr key={c.clo.id}>
+                      <td className={td} title={c.clo.description}>
+                        <span className="whitespace-nowrap">CLO {c.clo.number} <span className="text-xs text-slate-400">{c.clo.bloom_level}</span></span>
+                        <span className="block text-[11px] text-slate-500 md:hidden">{c.assessedBy.join(', ') || 'not assessed'}</span>
+                      </td>
+                      <td className={`${td} hidden text-xs text-slate-500 md:table-cell`}>{c.assessedBy.join(', ') || '—'}</td>
+                      <td className={td}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
+                      <td className={td}>
+                        {c.assessedStudents ? (
+                          <>
+                            {/* phones: % + status icon here, count below; the Status column is hidden */}
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap sm:hidden">
+                              {c.attainmentPct}%
+                              {c.achieved !== null && (c.achieved ? <CheckCircle2 className="h-4 w-4 text-green-700" aria-label="Achieved" /> : <XCircle className="h-4 w-4 text-red-700" aria-label="Below target" />)}
+                            </span>
+                            <span className="block text-[11px] text-slate-500 sm:hidden">{c.attainedCount}/{c.assessedStudents} students</span>
+                            <span className="hidden sm:inline">{c.attainedCount}/{c.assessedStudents} ({c.attainmentPct}%)</span>
+                          </>
+                        ) : '—'}
+                      </td>
+                      <td className={`${td} hidden sm:table-cell`}>
+                        {c.achieved === null ? <span className="text-slate-400">—</span> : c.achieved ? (
+                          <span className="inline-flex items-center gap-1 text-green-700" title="Achieved"><CheckCircle2 className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Achieved</span></span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-red-700" title="Below target"><XCircle className="h-4 w-4 shrink-0" /><span className="hidden sm:inline">Below target</span></span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
 
@@ -103,23 +120,28 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             {ploMeasured.length ? (
               <HorizontalBarChart
                 target={settings.plo_target}
-                data={ploMeasured.map((p) => ({ label: `PLO ${p.plo.number} ${p.plo.title}`.slice(0, 24), value: p.value, detail: `${p.plo.title} — from ${p.contributors.map((c) => `CLO ${c.cloNumber}×${c.weight}`).join(', ')}` }))}
+                data={ploMeasured.map((p) => ({ label: `PLO ${p.plo.number}`, value: p.value, detail: `${p.plo.title} — from ${p.contributors.map((c) => `CLO ${c.cloNumber}×${c.weight}`).join(', ')}` }))}
               />
             ) : (
               <p className="py-10 text-center text-sm text-slate-500">No approved CLO–PLO mappings with measured CLOs yet. <Link className="text-indigo-600 underline" href={`/dashboard/mapping?course=${course.id}`}>Approve mappings</Link>.</p>
             )}
-            <table className="mt-4 w-full">
-              <thead className="border-b border-slate-200"><tr><th className={th}>PLO</th><th className={th}>Contributing CLOs (weight)</th><th className={th}>Attainment</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {ploAtt.filter((p) => p.contributors.length).map((p) => (
-                  <tr key={p.plo.id}>
-                    <td className={td}>PLO {p.plo.number} <span className="text-xs text-slate-500">{p.plo.title}</span></td>
-                    <td className={`${td} text-xs`}>{p.contributors.map((c) => `CLO ${c.cloNumber} (×${c.weight})`).join(', ')}</td>
-                    <td className={td}>{p.value === null ? '—' : <Badge variant={p.achieved ? 'success' : 'danger'}>{p.value}% {p.achieved ? '✓' : '✗'}</Badge>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="mt-4 w-full">
+                <thead className="border-b border-slate-200"><tr><th className={th}>PLO</th><th className={`${th} hidden sm:table-cell`}>Contributing CLOs (weight)</th><th className={`${th} text-right sm:text-left`}>Attainment</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ploAtt.filter((p) => p.contributors.length).map((p) => (
+                    <tr key={p.plo.id}>
+                      <td className={td}>
+                        PLO {p.plo.number} <span className="text-xs text-slate-500">{p.plo.title}</span>
+                        <span className="mt-0.5 block text-[11px] text-slate-400 sm:hidden">{p.contributors.map((c) => `CLO ${c.cloNumber} ×${c.weight}`).join(', ')}</span>
+                      </td>
+                      <td className={`${td} hidden text-xs sm:table-cell`}>{p.contributors.map((c) => `CLO ${c.cloNumber} (×${c.weight})`).join(', ')}</td>
+                      <td className={`${td} text-right sm:text-left`}>{p.value === null ? '—' : <Badge variant={p.achieved ? 'success' : 'danger'}>{p.value}% {p.achieved ? '✓' : '✗'}</Badge>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -169,24 +191,26 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           {!risk.length ? (
             <p className="text-sm text-slate-500">The early-warning model activates once marks are entered.</p>
           ) : (
-            <table className="w-full">
-              <thead className="border-b border-slate-200">
-                <tr><th className={th}>Student</th><th className={th}>Risk</th><th className={th}>Probability</th><th className={th}>Grade so far</th><th className={th}>Weak CLOs</th><th className={th}>Missed</th><th className={th}>Recommendation</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {risk.filter((r) => r.tier !== 'low').concat(risk.filter((r) => r.tier === 'low').slice(0, 3)).map((r) => (
-                  <tr key={r.result.student.id}>
-                    <td className={td}><p className="font-medium text-slate-900">{r.result.student.name}</p><p className="font-mono text-xs text-slate-500">{r.result.student.roll_no}</p></td>
-                    <td className={td}><Badge variant={r.tier === 'high' ? 'danger' : r.tier === 'medium' ? 'warning' : 'success'}>{r.tier === 'low' ? 'on track' : r.tier}</Badge></td>
-                    <td className={td}>{r.probability}%</td>
-                    <td className={td}>{r.result.grade}%</td>
-                    <td className={td}>{r.weakClos.map((w) => `CLO ${w.number} (${w.pct}%)`).join(', ') || '—'}</td>
-                    <td className={td}>{Math.round(r.features[2] * 100)}%</td>
-                    <td className={`${td} text-xs`}>{r.recommendation}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="border-b border-slate-200">
+                  <tr><th className={th}>Student</th><th className={th}>Risk</th><th className={th}>Probability</th><th className={th}>Grade so far</th><th className={th}>Weak CLOs</th><th className={th}>Missed</th><th className={th}>Recommendation</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {risk.filter((r) => r.tier !== 'low').concat(risk.filter((r) => r.tier === 'low').slice(0, 3)).map((r) => (
+                    <tr key={r.result.student.id}>
+                      <td className={td}><p className="font-medium text-slate-900">{r.result.student.name}</p><p className="font-mono text-xs text-slate-500">{r.result.student.roll_no}</p></td>
+                      <td className={td}><Badge variant={r.tier === 'high' ? 'danger' : r.tier === 'medium' ? 'warning' : 'success'}>{r.tier === 'low' ? 'on track' : r.tier}</Badge></td>
+                      <td className={td}>{r.probability}%</td>
+                      <td className={td}>{r.result.grade}%</td>
+                      <td className={td}>{r.weakClos.map((w) => `CLO ${w.number} (${w.pct}%)`).join(', ') || '—'}</td>
+                      <td className={td}>{Math.round(r.features[2] * 100)}%</td>
+                      <td className={`${td} text-xs`}>{r.recommendation}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {risk.filter((r) => r.tier === 'low').length > 3 && <p className="mt-2 text-xs text-slate-500">+ {risk.filter((r) => r.tier === 'low').length - 3} more students on track.</p>}
         </CardContent>

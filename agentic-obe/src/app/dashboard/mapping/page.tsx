@@ -139,14 +139,14 @@ export default async function MappingPage({ searchParams }: { searchParams: Prom
                 <table className="border-collapse text-sm">
                   <thead>
                     <tr>
-                      <th className={`${th} sticky left-0 bg-white`}>CLO</th>
+                      <th className={`${th} sticky left-0 z-10 bg-white`}>CLO</th>
                       {plos.map((p) => <th key={p.id} className={`${th} text-center`} title={`${p.title}: ${p.description}`}>PLO {p.number}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {clos.map((c) => (
                       <tr key={c.id} className="border-t border-slate-100">
-                        <td className="sticky left-0 bg-white px-3 py-2 text-sm font-medium text-slate-900" title={c.description}>CLO {c.number} <span className="text-xs text-slate-400">{c.bloom_level}</span></td>
+                        <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2 text-sm font-medium text-slate-900 shadow-[1px_0_0_#e2e8f0]" title={c.description}>CLO {c.number} <span className="text-xs text-slate-400">{c.bloom_level}</span></td>
                         {plos.map((p) => {
                           const m = mapOf(c.id, p.id);
                           return (
@@ -167,7 +167,7 @@ export default async function MappingPage({ searchParams }: { searchParams: Prom
                       </tr>
                     ))}
                     <tr className="border-t-2 border-slate-200">
-                      <td className="px-3 py-2 text-xs font-semibold text-slate-500">Σ weight</td>
+                      <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-2 text-xs font-semibold text-slate-500 shadow-[1px_0_0_#e2e8f0]">Σ weight</td>
                       {plos.map((p) => (
                         <td key={p.id} className="px-1 py-2 text-center text-xs text-slate-600">{maps.filter((m) => m.plo_id === p.id && m.approved).reduce((s, m) => s + m.weight, 0) || '–'}</td>
                       ))}

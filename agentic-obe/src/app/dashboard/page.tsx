@@ -112,7 +112,7 @@ export default async function DashboardPage() {
                   const achieved = measured.filter((c) => c.achieved).length;
                   return (
                     <tr key={course.id}>
-                      <td className={td}>
+                      <td className={`${td} min-w-[12rem]`}>
                         <p className="font-medium text-slate-900">{course.code} — {course.title}</p>
                         <p className="text-xs text-slate-500">{course.semester_label} · {course.teacher_name ?? 'Unassigned'}</p>
                       </td>
@@ -130,7 +130,7 @@ export default async function DashboardPage() {
                       <td className={td}>{analysis.risk.filter((r) => r.tier === 'high').length} high · {analysis.risk.filter((r) => r.tier === 'medium').length} medium</td>
                       <td className={td}>{analysis.gaps.filter((g) => g.severity !== 'low').length}</td>
                       <td className={td}>
-                        <Link href={`/dashboard/analytics?course=${course.id}`} className="text-sm font-medium text-indigo-600 hover:underline">Analytics →</Link>
+                        <Link href={`/dashboard/analytics?course=${course.id}`} className="whitespace-nowrap text-sm font-medium text-indigo-600 hover:underline">Analytics →</Link>
                       </td>
                     </tr>
                   );

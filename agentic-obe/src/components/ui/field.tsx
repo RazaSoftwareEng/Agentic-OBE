@@ -109,13 +109,14 @@ export function Stat({
       )}
     >
       <div className={cn('pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-[0.08] blur-2xl transition-opacity group-hover:opacity-[0.16]', TONES[tone].glow)} />
-      <div className="relative flex items-start justify-between gap-3">
+      {/* phones: icon above the text so long labels get the full card width */}
+      <div className="relative flex flex-col-reverse gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">{value}</p>
+          <p className="text-[13px] font-medium leading-snug text-slate-500 [overflow-wrap:anywhere]">{label}</p>
+          <p className="mt-1 font-display text-xl font-extrabold tracking-tight text-slate-900 sm:mt-1.5 sm:text-2xl">{value}</p>
           {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
         </div>
-        <IconChip icon={icon} tone={tone} size="sm" className="sm:h-11 sm:w-11 sm:rounded-xl" />
+        <IconChip icon={icon} tone={tone} size="sm" className="shrink-0 self-start sm:h-11 sm:w-11 sm:rounded-xl" />
       </div>
       {href && (
         <p className="relative mt-2 text-xs font-semibold text-indigo-600 opacity-70 transition-opacity group-hover:opacity-100">

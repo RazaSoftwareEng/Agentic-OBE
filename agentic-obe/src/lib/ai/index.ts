@@ -15,7 +15,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Calls Gemini and parses its JSON reply. Busy/overloaded responses (429/500/503) are
  * retried, then sent to a lighter fallback model, so a demand spike does not break the planner.
  */
-async function callGemini<T>(prompt: string, opts: { budgetMs?: number } = {}): Promise<T> {
+type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+
+async function callGemini<T>(prompt: string | GeminiPart[], opts: { budgetMs?: number } = {}): Promise<T> {
   const deadline = Date.now() + (opts.budgetMs ?? 120_000);
   const cfg = await getGeminiConfig();
   if (!cfg) throw new Error('Gemini not configured');
@@ -30,7 +32,7 @@ async function callGemini<T>(prompt: string, opts: { budgetMs?: number } = {}): 
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: typeof prompt === 'string' ? [{ text: prompt }] : prompt }],
         generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
       }),
       signal: AbortSignal.timeout(Math.min(90_000, remaining)),
@@ -218,5 +220,29 @@ Return ONLY JSON: {"outline": "<the full outline text with \n line breaks>"}`;
   const out = await callGemini<{ outline?: string }>(prompt);
   const text = (out.outline ?? '').replace(/\*\*/g, '').trim();
   if (text.length < 100) throw new Error('Gemini returned an empty outline — please try again.');
+  return text;
+}
+
+/**
+ * Read a course outline from photos / scans (JPG, PNG, WEBP, or a PDF without a text layer)
+ * with Gemini's vision model. Returns the outline as plain text for the normal extraction step.
+ */
+export async function transcribeOutline(docs: Array<{ mimeType: string; data: Buffer }>): Promise<string> {
+  if (!(await getGeminiConfig())) {
+    throw new Error('Reading images or scanned PDFs needs a Gemini API key (Settings → AI Engine). Without it, upload a text PDF/DOCX or paste the outline.');
+  }
+  const parts: GeminiPart[] = [
+    {
+      text: `These ${docs.length > 1 ? `${docs.length} images are pages` : 'file is'} of a university course outline (possibly a photo or scan).
+Transcribe the outline faithfully as plain text, in reading order, keeping headings, numbering, topic lists,
+CLOs, credit hours, week numbers and book names. Fix obvious OCR errors, but do not invent content.
+If a page is not part of a course outline, skip it.
+Return ONLY JSON: {"text": "<the transcribed outline with \n line breaks>"}`,
+    },
+    ...docs.map((d) => ({ inline_data: { mime_type: d.mimeType, data: d.data.toString('base64') } })),
+  ];
+  const out = await callGemini<{ text?: string }>(parts, { budgetMs: 100_000 });
+  const text = (out.text ?? '').trim();
+  if (text.length < 30) throw new Error('No outline text could be read from the file — try a clearer photo or a higher-resolution scan.');
   return text;
 }

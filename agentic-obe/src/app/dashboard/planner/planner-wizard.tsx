@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Brain, CheckCircle2, FileText, Loader2, Plus, Sparkles, Trash2, Upload, Wand2, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Brain, CheckCircle2, FileText, Loader2, Plus, Sparkles, Trash2, Upload, Wand2, X, Image as ImageIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,24 @@ Course Contents:
 8. Database security and recovery: authorization, backups, logging
 9. NoSQL databases: document stores, key-value stores, CAP theorem`;
 
+/** Downscale a photo to <= 2000px JPEG so several pages fit in one upload. Non-images pass through. */
+async function shrinkImage(f: File): Promise<File> {
+  if (!f.type.startsWith('image/') || f.size < 600 * 1024) return f;
+  try {
+    const bmp = await createImageBitmap(f);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+    return blob && blob.size < f.size ? new File([blob], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
+  } catch {
+    return f; // e.g. HEIC the browser cannot decode: send as-is
+  }
+}
+
 export function PlannerWizard({
   programs,
   teachers,
@@ -53,7 +71,11 @@ export function PlannerWizard({
   const [step, setStep] = useState<'input' | 'processing' | 'review'>('input');
   const [target, setTarget] = useState<number | 'new'>(courses.some((c) => c.id === initialCourseId) ? initialCourseId! : 'new');
   const [text, setText] = useState(courses.find((c) => c.id === initialCourseId)?.outline ?? '');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const file = files.length > 0;
+  const addFiles = (list: FileList | null | undefined) => {
+    if (list?.length) setFiles((cur) => [...cur, ...Array.from(list)].slice(0, 10));
+  };
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<ExtractedPlan | null>(null);
   const [outline, setOutline] = useState('');
@@ -87,7 +109,7 @@ export function PlannerWizard({
         notes: genNotes,
       });
       if (res.ok) {
-        setFile(null);
+        setFiles([]);
         setText(res.text);
         setGenMsg({ ok: true, text: 'Outline drafted below — review or edit it, then click “Extract & Generate with AI”.' });
       } else setGenMsg({ ok: false, text: res.error });
@@ -111,12 +133,13 @@ export function PlannerWizard({
       setError('Paste an outline or upload a file.');
       return;
     }
-    if (file) fd.append('file', file);
     fd.append('text', text);
     fd.append('total_weeks', String(weeks));
     fd.append('has_lab', String(hasLab));
     setStep('processing');
     try {
+      // phone photos are big: shrink them so the upload stays under the server's request limit
+      for (const f of files) { const s = await shrinkImage(f); fd.append('file', s, s.name); }
       const res = await fetch('/api/planner/extract', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Extraction failed');
@@ -216,7 +239,7 @@ export function PlannerWizard({
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-indigo-600" /> Course Outline</CardTitle>
             <CardDescription>
-              Upload a PDF, DOCX or TXT outline, or paste its text. Engine: {engine === 'gemini' ? 'Gemini LLM (falls back to NLP on error)' : 'built-in NLP engine (add a Gemini key in Settings for LLM extraction)'}.
+              Upload photos of the outline (one per page), a PDF, DOCX or TXT file, or paste its text. Engine: {engine === 'gemini' ? 'Gemini LLM (falls back to NLP on error)' : 'built-in NLP engine (add a Gemini key in Settings for LLM extraction)'}.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -236,7 +259,7 @@ export function PlannerWizard({
                 <div className="mt-4 grid gap-3 md:grid-cols-[1.4fr_1fr_auto] md:items-end">
                   <Input id="gen_title" label="Course title" placeholder={existingTitle || 'e.g. Object Oriented Programming'} value={genTitle} onChange={(e) => setGenTitle(e.target.value)} />
                   <Input id="gen_level" label="Program / level (optional)" placeholder="e.g. BS Computer Science, 3rd semester" value={genLevel} onChange={(e) => setGenLevel(e.target.value)} />
-                  <Button type="button" className="h-10 gap-2 bg-gradient-to-b from-violet-500 to-indigo-600" onClick={generateOutline} disabled={generating}>
+                  <Button type="button" className="order-last h-10 gap-2 bg-gradient-to-b from-violet-500 to-indigo-600 md:order-none" onClick={generateOutline} disabled={generating}>
                     {generating ? <><Loader2 className="h-4 w-4 animate-spin" /> Writing outline…</> : <><Wand2 className="h-4 w-4" /> Generate outline</>}
                   </Button>
                   <div className="md:col-span-3">
@@ -253,23 +276,29 @@ export function PlannerWizard({
             <label
               onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
-              onDrop={(e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); }}
-              className={cn('block cursor-pointer rounded-xl border-2 border-dashed p-10 text-center transition-colors', dragging ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/50')}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
+              className={cn('block cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-colors sm:p-10', dragging ? 'border-blue-500 bg-blue-50' : 'border-slate-300 bg-slate-50 hover:border-blue-400 hover:bg-blue-50/50')}
             >
-              <input type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              {file ? (
-                <span className="inline-flex items-center gap-2 text-slate-800">
-                  <FileText className="h-6 w-6 text-indigo-600" /> {file.name} ({Math.round(file.size / 1024)} KB)
-                  <button type="button" onClick={(e) => { e.preventDefault(); setFile(null); }} className="rounded p-1 hover:bg-slate-200" aria-label="Remove file"><X className="h-4 w-4" /></button>
-                </span>
-              ) : (
-                <>
-                  <Upload className="mx-auto h-10 w-10 text-slate-400" />
-                  <p className="mt-3 font-medium text-slate-700">Drag & drop your course outline here, or click to browse</p>
-                  <p className="mt-1 text-sm text-slate-500">PDF, DOCX, TXT — max 10 MB</p>
-                </>
-              )}
+              <input type="file" multiple accept=".pdf,.docx,.txt,.md,image/*" className="hidden" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+              <span className="mx-auto flex w-fit items-center gap-2 text-slate-400"><Upload className="h-9 w-9" /><ImageIcon className="h-9 w-9" /></span>
+              <p className="mt-3 font-medium text-slate-700">{file ? 'Add more pages' : 'Drag & drop the course outline here, or tap to browse'}</p>
+              <p className="mt-1 text-sm text-slate-500">Photos (JPG/PNG — one per page, up to 10), scanned or normal PDF, DOCX, TXT</p>
             </label>
+            {file && (
+              <ul className="space-y-2">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${i}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                    {f.type.startsWith('image/') ? <ImageIcon className="h-5 w-5 shrink-0 text-emerald-600" /> : <FileText className="h-5 w-5 shrink-0 text-indigo-600" />}
+                    <span className="min-w-0 flex-1 truncate text-slate-800">{f.name}</span>
+                    <span className="shrink-0 text-xs text-slate-500">{Math.round(f.size / 1024)} KB</span>
+                    <button type="button" onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))} className="shrink-0 rounded p-1 hover:bg-slate-100" aria-label={`Remove ${f.name}`}><X className="h-4 w-4" /></button>
+                  </li>
+                ))}
+                {files.some((f) => f.type.startsWith('image/') || /\.pdf$/i.test(f.name)) && engine !== 'gemini' && (
+                  <li className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Reading photos and scanned PDFs needs a Gemini key (Settings → AI Engine).</li>
+                )}
+              </ul>
+            )}
             <div className="relative">
               <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
               <div className="relative flex justify-center text-sm"><span className="bg-white px-4 text-slate-500">or paste the outline text</span></div>
@@ -277,7 +306,7 @@ export function PlannerWizard({
             <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} placeholder="Course Code: ...&#10;Course Contents:&#10;1. Topic one: subtopic, subtopic&#10;2. Topic two ..." disabled={!!file} />
             {error && <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"><AlertTriangle className="h-4 w-4" /> {error}</p>}
             <div className="flex flex-wrap justify-between gap-3">
-              <Button type="button" variant="ghost" onClick={() => { setFile(null); setText(SAMPLE); }}>Use a sample outline</Button>
+              <Button type="button" variant="ghost" onClick={() => { setFiles([]); setText(SAMPLE); }}>Use a sample outline</Button>
               <Button type="button" className="gap-2" onClick={extract} disabled={!file && text.trim().length < 30}>
                 <Brain className="h-4 w-4" /> Extract & Generate with AI
               </Button>

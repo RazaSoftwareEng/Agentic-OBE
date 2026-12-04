@@ -92,25 +92,29 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   <table className="w-full">
                     <thead className="sticky top-0 z-10 bg-slate-50">
                       <tr>
-                        <th className={th}>Roll no.</th>
-                        <th className={th}>Name</th>
+                        <th className={`${th} sticky left-0 z-20 bg-slate-50`}>Roll no.<span className="sm:hidden"> / name</span></th>
+                        <th className={`${th} hidden sm:table-cell`}>Name</th>
                         {qs.map((q) => (
                           <th key={q.id} className={`${th} text-center`} title={q.text ?? ''}>
                             Q{q.number} <span className="font-normal normal-case">/{q.max_marks}</span>
                             <span className="block font-normal normal-case text-slate-400">CLO {clos.find((c) => c.id === q.clo_id)?.number ?? '?'}</span>
                           </th>
                         ))}
-                        <th className={`${th} text-center`}>Total /{qs.reduce((s, q) => s + q.max_marks, 0)}</th>
+                        <th className={`${th} text-center`}>Total /{Math.round(qs.reduce((s, q) => s + q.max_marks, 0) * 100) / 100}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {students.map((s) => {
                         const vals = qs.map((q) => markMap.get(`${s.id}:${q.id}`));
-                        const total = vals.reduce<number>((t, v) => t + (typeof v === 'number' ? v : 0), 0);
+                        const total = Math.round(vals.reduce<number>((t, v) => t + (typeof v === 'number' ? v : 0), 0) * 100) / 100;
                         return (
                           <tr key={s.id}>
-                            <td className={`${td} whitespace-nowrap font-mono text-xs`}>{s.roll_no}</td>
-                            <td className={`${td} whitespace-nowrap`}>{s.name}</td>
+                            {/* phones: roll no. + name in one sticky column so the mark boxes stay on screen */}
+                            <td className={`${td} sticky left-0 bg-white`}>
+                              <span className="block whitespace-nowrap font-mono text-xs">{s.roll_no}</span>
+                              <span className="block max-w-[7.5rem] truncate text-[11px] text-slate-500 sm:hidden">{s.name}</span>
+                            </td>
+                            <td className={`${td} hidden whitespace-nowrap sm:table-cell`}>{s.name}</td>
                             {qs.map((q, i) => (
                               <td key={q.id} className="px-1 py-1 text-center">
                                 <input
@@ -196,13 +200,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="max-h-[420px] overflow-auto">
                 <table className="w-full">
-                  <thead className="sticky top-0 bg-white"><tr><th className={th}>Roll no.</th><th className={th}>Name</th><th className={th}>Email</th>{editable && <th className={th}></th>}</tr></thead>
+                  <thead className="sticky top-0 bg-white"><tr><th className={th}>Roll no.</th><th className={th}>Name</th><th className={`${th} hidden md:table-cell`}>Email</th>{editable && <th className={th}></th>}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {students.map((s) => (
                       <tr key={s.id}>
                         <td className={`${td} font-mono text-xs`}>{s.roll_no}</td>
-                        <td className={td}>{s.name}</td>
-                        <td className={`${td} text-slate-500`}>{s.email ?? '—'}</td>
+                        <td className={td}>{s.name}<span className="block break-all text-xs text-slate-500 md:hidden">{s.email ?? 'no email'}</span></td>
+                        <td className={`${td} hidden text-slate-500 md:table-cell`}>{s.email ?? '—'}</td>
                         {editable && (
                           <td className={td}>
                             <ActionForm action={deleteStudentAction} confirm={`Remove ${s.name} and their marks?`}>

@@ -29,23 +29,25 @@ export default async function ProgramReport({ params, searchParams }: { params: 
       back="/dashboard/reports"
     >
       <RSection title="PLO Attainment Summary">
-        <table className="w-full border-collapse">
-          <thead><tr><th className={rth}>PLO</th><th className={rth}>Courses measuring it</th><th className={rth}>Program attainment</th><th className={rth}>Result (target {settings.plo_target}%)</th></tr></thead>
-          <tbody>
-            {plos.map((p) => {
-              const v = programValue(p.id);
-              const n = rows.filter((r) => r.ploAtt.find((x) => x.plo.id === p.id)?.value != null).length;
-              return (
-                <tr key={p.id}>
-                  <td className={rtd}>PLO {p.number} — {p.title}</td>
-                  <td className={rtd}>{n}</td>
-                  <td className={rtd}>{v ?? '—'}{v !== null && '%'}</td>
-                  <td className={rtd}>{v === null ? 'Not assessed — coverage gap' : v >= settings.plo_target ? 'Achieved' : 'Not achieved'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse">
+            <thead><tr><th className={rth}>PLO</th><th className={rth}>Courses measuring it</th><th className={rth}>Program attainment</th><th className={rth}>Result (target {settings.plo_target}%)</th></tr></thead>
+            <tbody>
+              {plos.map((p) => {
+                const v = programValue(p.id);
+                const n = rows.filter((r) => r.ploAtt.find((x) => x.plo.id === p.id)?.value != null).length;
+                return (
+                  <tr key={p.id}>
+                    <td className={rtd}>PLO {p.number} — {p.title}</td>
+                    <td className={rtd}>{n}</td>
+                    <td className={rtd}>{v ?? '—'}{v !== null && '%'}</td>
+                    <td className={rtd}>{v === null ? 'Not assessed — coverage gap' : v >= settings.plo_target ? 'Achieved' : 'Not achieved'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
         <p className="mt-1 text-xs text-slate-500">Program attainment = mean of course-level weighted PLO attainment across offerings that measure the PLO.</p>
       </RSection>
       <RSection title="Course × PLO Matrix (attainment %)">

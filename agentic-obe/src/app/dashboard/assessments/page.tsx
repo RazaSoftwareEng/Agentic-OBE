@@ -120,39 +120,41 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
               <div className="space-y-5 border-t border-slate-100 p-4">
                 <ActionForm action={saveQuestionsAction} className="space-y-3">
                   <input type="hidden" name="assessment_id" value={a.id} />
-                  <table className="w-full">
-                    <thead className="border-b border-slate-200"><tr><th className={th}>#</th><th className={th}>Question / description</th><th className={th}>Max marks</th><th className={th}>Measures CLO</th>{editable && <th className={th}>Remove</th>}</tr></thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {qs.map((q) => (
-                        <tr key={`${q.id}-${q.max_marks}-${q.clo_id}-${q.text}`}>
-                          <td className={td}>{q.number}</td>
-                          <td className={td}><input name={`q_${q.id}_text`} defaultValue={q.text ?? ''} className={cn(fieldClass, 'h-9')} disabled={!editable} /></td>
-                          <td className={td}><input name={`q_${q.id}_marks`} type="number" step="0.5" min={0.5} defaultValue={q.max_marks} className={cn(fieldClass, 'h-9 w-24')} disabled={!editable} /></td>
-                          <td className={td}>
-                            <select name={`q_${q.id}_clo`} defaultValue={q.clo_id ?? ''} className={cn(fieldClass, 'h-9 w-48', !q.clo_id && 'border-red-300')} disabled={!editable}>
-                              <option value="">— unmapped —</option>
-                              {clos.map((c) => <option key={c.id} value={c.id}>CLO {c.number} ({c.bloom_level})</option>)}
-                            </select>
-                          </td>
-                          {editable && <td className={td}><input type="checkbox" name={`q_${q.id}_delete`} className="h-4 w-4" aria-label="Remove question" /></td>}
-                        </tr>
-                      ))}
-                      {editable && (
-                        <tr className="bg-slate-50/60">
-                          <td className={td}><Plus className="h-4 w-4 text-slate-400" /></td>
-                          <td className={td}><input name="new_text" placeholder="New question (optional)" className={cn(fieldClass, 'h-9')} /></td>
-                          <td className={td}><input name="new_marks" type="number" step="0.5" min={0} placeholder="marks" className={cn(fieldClass, 'h-9 w-24')} /></td>
-                          <td className={td}>
-                            <select name="new_clo" defaultValue="" className={cn(fieldClass, 'h-9 w-48')}>
-                              <option value="">— CLO —</option>
-                              {clos.map((c) => <option key={c.id} value={c.id}>CLO {c.number} ({c.bloom_level})</option>)}
-                            </select>
-                          </td>
-                          <td />
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead className="border-b border-slate-200"><tr><th className={th}>#</th><th className={th}>Question / description</th><th className={th}>Max marks</th><th className={th}>Measures CLO</th>{editable && <th className={th}>Remove</th>}</tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {qs.map((q) => (
+                          <tr key={`${q.id}-${q.max_marks}-${q.clo_id}-${q.text}`}>
+                            <td className={td}>{q.number}</td>
+                            <td className={td}><input name={`q_${q.id}_text`} defaultValue={q.text ?? ''} className={cn(fieldClass, 'h-9')} disabled={!editable} /></td>
+                            <td className={td}><input name={`q_${q.id}_marks`} type="number" step="0.5" min={0.5} defaultValue={q.max_marks} className={cn(fieldClass, 'h-9 w-24')} disabled={!editable} /></td>
+                            <td className={td}>
+                              <select name={`q_${q.id}_clo`} defaultValue={q.clo_id ?? ''} className={cn(fieldClass, 'h-9 w-48', !q.clo_id && 'border-red-300')} disabled={!editable}>
+                                <option value="">— unmapped —</option>
+                                {clos.map((c) => <option key={c.id} value={c.id}>CLO {c.number} ({c.bloom_level})</option>)}
+                              </select>
+                            </td>
+                            {editable && <td className={td}><input type="checkbox" name={`q_${q.id}_delete`} className="h-4 w-4" aria-label="Remove question" /></td>}
+                          </tr>
+                        ))}
+                        {editable && (
+                          <tr className="bg-slate-50/60">
+                            <td className={td}><Plus className="h-4 w-4 text-slate-400" /></td>
+                            <td className={td}><input name="new_text" placeholder="New question (optional)" className={cn(fieldClass, 'h-9')} /></td>
+                            <td className={td}><input name="new_marks" type="number" step="0.5" min={0} placeholder="marks" className={cn(fieldClass, 'h-9 w-24')} /></td>
+                            <td className={td}>
+                              <select name="new_clo" defaultValue="" className={cn(fieldClass, 'h-9 w-48')}>
+                                <option value="">— CLO —</option>
+                                {clos.map((c) => <option key={c.id} value={c.id}>CLO {c.number} ({c.bloom_level})</option>)}
+                              </select>
+                            </td>
+                            <td />
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                   {editable && (
                     <div className="flex flex-wrap items-center gap-4">
                       <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="sync_total" className="h-4 w-4" /> Set total marks = sum of questions</label>

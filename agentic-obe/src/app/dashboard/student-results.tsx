@@ -69,24 +69,26 @@ export async function StudentResults({ user }: { user: User }) {
                 />
               </div>
               <div className="space-y-4">
-                <table className="w-full">
-                  <thead className="border-b border-slate-200">
-                    <tr><th className={th}>CLO</th><th className={th}>Score</th><th className={th}>Class avg</th><th className={th}>Status</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {analysis.cloAtt.map((c) => {
-                      const p = me.clo[c.clo.id]?.pct;
-                      return (
-                        <tr key={c.clo.id}>
-                          <td className={td} title={c.clo.description}>CLO {c.clo.number} <span className="text-xs text-slate-400">({c.clo.bloom_level})</span></td>
-                          <td className={td}>{p ?? '—'}{p !== null && p !== undefined && '%'}</td>
-                          <td className={td}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
-                          <td className={td}>{p === null || p === undefined ? <span className="text-slate-400">pending</span> : p >= settings.clo_threshold ? <Badge variant="success">Attained</Badge> : <Badge variant="danger">Not yet</Badge>}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="border-b border-slate-200">
+                      <tr><th className={th}>CLO</th><th className={th}>Score</th><th className={th}>Class avg</th><th className={th}>Status</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {analysis.cloAtt.map((c) => {
+                        const p = me.clo[c.clo.id]?.pct;
+                        return (
+                          <tr key={c.clo.id}>
+                            <td className={td} title={c.clo.description}>CLO {c.clo.number} <span className="text-xs text-slate-400">({c.clo.bloom_level})</span></td>
+                            <td className={td}>{p ?? '—'}{p !== null && p !== undefined && '%'}</td>
+                            <td className={td}>{c.avgPct ?? '—'}{c.avgPct !== null && '%'}</td>
+                            <td className={td}>{p === null || p === undefined ? <span className="text-slate-400">pending</span> : p >= settings.clo_threshold ? <Badge variant="success">Attained</Badge> : <Badge variant="danger">Not yet</Badge>}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
                 <div>
                   <h4 className="mb-1 text-sm font-semibold text-slate-700">PLO contribution from this course</h4>
                   <div className="flex flex-wrap gap-2">
